@@ -1,0 +1,58 @@
+const assert = require('node:assert/strict');
+const { upsertLead, appendUnique, escapeCell, metricObservations } = require('../extension/crm-store.js');
+const original = upsertLead(null, {username:'@Studio.1',displayName:'Studio'}, '2026-12-01T00:00:00.000Z');
+const refreshed = upsertLead({...original,status:'replied',cohort:'Q4'}, {username:'studio.1',followers:12,notes:' =2+2'}, '2026-12-02T00:00:00.000Z');
+assert.equal(refreshed.lead_id, original.lead_id);
+assert.equal(refreshed.created_at, original.created_at);
+assert.equal(refreshed.status, 'replied');
+assert.equal(refreshed.cohort, 'Q4');
+assert.equal(refreshed.follower_count, 12);
+assert.equal(refreshed.follower_source,'manual_user_verified');
+assert.equal(refreshed.follower_observed_at,'2026-12-02T00:00:00.000Z');
+assert.equal(refreshed.display_name, 'Studio');
+assert.equal(refreshed.notes, "'=2+2");
+assert.equal(escapeCell(' -cmd'), "' -cmd");
+assert.throws(() => upsertLead(null,{username:'bad username'}), /Invalid/);
+const rows=[]; const event={provider_event_id:'evt-1'};
+const first=appendUnique(rows,event,'provider_event_id');
+const duplicate=appendUnique(first.rows,event,'provider_event_id');
+assert.equal(first.inserted,true); assert.equal(duplicate.inserted,false); assert.equal(duplicate.rows.length,1);
+const metric={metric_observation_id:'m1'};
+assert.equal(appendUnique([],metric,'metric_observation_id').inserted,true);
+const observations=metricObservations(refreshed,{followers:12,following:0,metricsSource:'manual_user_verified',capturedAt:'2026-12-02T00:00:00Z'},'2026-12-03T00:00:00Z');
+assert.equal(observations.length,2); assert.equal(observations[0].lead_id,original.lead_id); assert.equal(observations[1].metric_value,0);
+assert.equal(observations[0].metric_observation_id,metricObservations(refreshed,{followers:12,following:0,metricsSource:'manual_user_verified',capturedAt:'2026-12-02T00:00:00Z'},'2026-12-03T00:00:00Z')[0].metric_observation_id);
+assert.equal(observations[0].source,'manual_user_verified');
+assert.equal(refreshed.following_source,'unknown');
+assert.equal(refreshed.following_observed_at,'');
+assert.throws(()=>metricObservations(refreshed,{followers:-2}),/whole number/);
+assert.equal(metricObservations(refreshed,{followers:999999999999999}).length,1);
+assert.throws(()=>upsertLead(null,{username:'valid',followers:1000000000000000}),/999,999,999,999,999/);
+assert.throws(()=>metricObservations(refreshed,{followers:1000000000000000}),/999,999,999,999,999/);
+assert.equal(metricObservations(refreshed,{followers:'007'})[0].metric_value,7);
+assert.deepEqual(metricObservations(refreshed,{followers:null,following:''}),[]);
+const zeroObservation = metricObservations(refreshed,{followers:0});
+assert.equal(zeroObservation.length,1); assert.equal(zeroObservation[0].metric_value,0);
+const metricBase = {...refreshed,follower_count:12,following_count:30,metrics_source:'manual_user_verified'};
+const nullRefresh = upsertLead(metricBase,{username:'studio.1',displayName:null,notes:null,followers:null,following:null,metricsSource:'ignored'});
+assert.equal(nullRefresh.display_name,'Studio'); assert.equal(nullRefresh.notes,"'=2+2");
+assert.equal(nullRefresh.follower_count,12); assert.equal(nullRefresh.following_count,30);
+assert.equal(nullRefresh.metrics_source,'manual_user_verified');
+const blankRefresh = upsertLead(metricBase,{username:'studio.1',displayName:'',notes:'',followers:'',following:'',metricsSource:'ignored'});
+assert.equal(blankRefresh.display_name,'Studio'); assert.equal(blankRefresh.notes,"'=2+2");
+assert.equal(blankRefresh.follower_count,12); assert.equal(blankRefresh.following_count,30);
+assert.equal(blankRefresh.metrics_source,'manual_user_verified');
+const metricRefresh = upsertLead(metricBase,{username:'studio.1',followers:0,metricsSource:'api'},'2026-12-04T00:00:00.000Z');
+assert.equal(metricRefresh.follower_count,0); assert.equal(metricRefresh.following_count,30);
+assert.equal(metricRefresh.metrics_source,'manual_user_verified');
+assert.equal(metricRefresh.follower_source,'manual_user_verified');
+assert.equal(metricRefresh.follower_observed_at,'2026-12-04T00:00:00.000Z');
+assert.equal(metricRefresh.following_source,'unknown');
+assert.equal(metricRefresh.following_observed_at, metricBase.following_observed_at || '');
+for (const value of [true, ' ', '\n', '12\n', {}, '1.0', '1e3', 1.5]) {
+  assert.throws(()=>upsertLead(null,{username:'valid',followers:value}),/whole number/);
+  assert.throws(()=>metricObservations(refreshed,{followers:value}),/whole number/);
+}
+console.log('PASS 56 store/history assertions');
+
+

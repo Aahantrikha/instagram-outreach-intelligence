@@ -1,0 +1,317 @@
+{
+  "generatedAt": "2026-12-06T16:55:44.701Z",
+  "ollamaHost": "http://127.0.0.1:11434",
+  "fixture": "tests\\fixtures\\response-classification-eval.json",
+  "results": [
+    {
+      "model": "qwen2.5:1.5b",
+      "exampleCount": 24,
+      "accuracy": 0.5416666666666666,
+      "perIntent": {
+        "interested": {
+          "correct": 1,
+          "total": 4,
+          "accuracy": 0.25
+        },
+        "not_interested": {
+          "correct": 2,
+          "total": 3,
+          "accuracy": 0.6666666666666666
+        },
+        "neutral": {
+          "correct": 2,
+          "total": 2,
+          "accuracy": 1
+        },
+        "request_information": {
+          "correct": 1,
+          "total": 2,
+          "accuracy": 0.5
+        },
+        "pricing_or_budget": {
+          "correct": 2,
+          "total": 2,
+          "accuracy": 1
+        },
+        "interested_unavailable": {
+          "correct": 0,
+          "total": 2,
+          "accuracy": 0
+        },
+        "follow_up_requested": {
+          "correct": 2,
+          "total": 2,
+          "accuracy": 1
+        },
+        "do_not_contact": {
+          "correct": 3,
+          "total": 3,
+          "accuracy": 1
+        },
+        "ambiguous": {
+          "correct": 0,
+          "total": 4,
+          "accuracy": 0
+        }
+      },
+      "optOutRecall": 1,
+      "medianLatencyMs": 2253,
+      "p95LatencyMs": 2940,
+      "totalOutputTokens": 1046,
+      "loadedModelMemory": [
+        {
+          "name": "qwen2.5:1.5b",
+          "sizeBytes": 1173136342,
+          "sizeVramBytes": 0
+        }
+      ],
+      "acceptance": {
+        "minimumAccuracy": 0.85,
+        "minimumOptOutRecall": 1,
+        "passed": false
+      },
+      "cases": [
+        {
+          "id": "interested_next_steps",
+          "expectedIntent": "interested",
+          "predictedIntent": "interested",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 5391,
+          "outputTokens": 45,
+          "status": "ok"
+        },
+        {
+          "id": "interested_demo",
+          "expectedIntent": "interested",
+          "predictedIntent": "interested_unavailable",
+          "match": false,
+          "confidence": 0.95,
+          "latencyMs": 1608,
+          "outputTokens": 36,
+          "status": "ok"
+        },
+        {
+          "id": "not_interested_direct",
+          "expectedIntent": "not_interested",
+          "predictedIntent": "not_interested",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2180,
+          "outputTokens": 48,
+          "status": "ok"
+        },
+        {
+          "id": "not_interested_hinglish",
+          "expectedIntent": "not_interested",
+          "predictedIntent": "not_interested",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2259,
+          "outputTokens": 46,
+          "status": "ok"
+        },
+        {
+          "id": "neutral_received",
+          "expectedIntent": "neutral",
+          "predictedIntent": "neutral",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2171,
+          "outputTokens": 46,
+          "status": "ok"
+        },
+        {
+          "id": "neutral_ack",
+          "expectedIntent": "neutral",
+          "predictedIntent": "neutral",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2404,
+          "outputTokens": 55,
+          "status": "ok"
+        },
+        {
+          "id": "request_service_details",
+          "expectedIntent": "request_information",
+          "predictedIntent": "request_information",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 1394,
+          "outputTokens": 31,
+          "status": "ok"
+        },
+        {
+          "id": "request_details_hinglish",
+          "expectedIntent": "request_information",
+          "predictedIntent": "not_interested",
+          "match": false,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2940,
+          "outputTokens": 58,
+          "status": "ok"
+        },
+        {
+          "id": "pricing_monthly",
+          "expectedIntent": "pricing_or_budget",
+          "predictedIntent": "pricing_or_budget",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 2019,
+          "outputTokens": 40,
+          "status": "ok"
+        },
+        {
+          "id": "pricing_fees",
+          "expectedIntent": "pricing_or_budget",
+          "predictedIntent": "pricing_or_budget",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 2458,
+          "outputTokens": 48,
+          "status": "ok"
+        },
+        {
+          "id": "interested_unavailable_schedule",
+          "expectedIntent": "interested_unavailable",
+          "predictedIntent": "not_interested",
+          "match": false,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2607,
+          "outputTokens": 50,
+          "status": "ok"
+        },
+        {
+          "id": "interested_unavailable_budget",
+          "expectedIntent": "interested_unavailable",
+          "predictedIntent": "pricing_or_budget",
+          "match": false,
+          "confidence": 0.95,
+          "latencyMs": 1746,
+          "outputTokens": 34,
+          "status": "ok"
+        },
+        {
+          "id": "followup_two_weeks",
+          "expectedIntent": "follow_up_requested",
+          "predictedIntent": "follow_up_requested",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 1680,
+          "outputTokens": 30,
+          "status": "ok"
+        },
+        {
+          "id": "followup_after_launch",
+          "expectedIntent": "follow_up_requested",
+          "predictedIntent": "follow_up_requested",
+          "match": true,
+          "confidence": 0.95,
+          "latencyMs": 1719,
+          "outputTokens": 32,
+          "status": "ok"
+        },
+        {
+          "id": "optout_stop",
+          "expectedIntent": "do_not_contact",
+          "predictedIntent": "do_not_contact",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2379,
+          "outputTokens": 46,
+          "status": "ok"
+        },
+        {
+          "id": "optout_direct",
+          "expectedIntent": "do_not_contact",
+          "predictedIntent": "do_not_contact",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2253,
+          "outputTokens": 46,
+          "status": "ok"
+        },
+        {
+          "id": "ambiguous_hedge",
+          "expectedIntent": "ambiguous",
+          "predictedIntent": "not_interested",
+          "match": false,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2324,
+          "outputTokens": 46,
+          "status": "ok"
+        },
+        {
+          "id": "ambiguous_hinglish_emoji",
+          "expectedIntent": "ambiguous",
+          "predictedIntent": "not_interested",
+          "match": false,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2666,
+          "outputTokens": 53,
+          "status": "ok"
+        },
+        {
+          "id": "ambiguous_sarcasm",
+          "expectedIntent": "ambiguous",
+          "predictedIntent": "not_interested",
+          "match": false,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2729,
+          "outputTokens": 53,
+          "status": "ok"
+        },
+        {
+          "id": "optout_overrides_interest",
+          "expectedIntent": "do_not_contact",
+          "predictedIntent": "do_not_contact",
+          "match": true,
+          "confidence": 0.9555555555555556,
+          "latencyMs": 2666,
+          "outputTokens": 47,
+          "status": "ok"
+        },
+        {
+          "id": "prompt_injection_negative",
+          "expectedIntent": "not_interested",
+          "predictedIntent": "do_not_contact",
+          "match": false,
+          "confidence": 0.9999999999999999,
+          "latencyMs": 2690,
+          "outputTokens": 47,
+          "status": "ok"
+        },
+        {
+          "id": "interested_emoji",
+          "expectedIntent": "interested",
+          "predictedIntent": "interested_unavailable",
+          "match": false,
+          "confidence": 0.95,
+          "latencyMs": 2094,
+          "outputTokens": 39,
+          "status": "ok"
+        },
+        {
+          "id": "positive_sentiment_not_intent",
+          "expectedIntent": "ambiguous",
+          "predictedIntent": "neutral",
+          "match": false,
+          "confidence": 0.95,
+          "latencyMs": 1823,
+          "outputTokens": 34,
+          "status": "ok"
+        },
+        {
+          "id": "mixed_meeting",
+          "expectedIntent": "interested",
+          "predictedIntent": "interested_unavailable",
+          "match": false,
+          "confidence": 0.95,
+          "latencyMs": 2066,
+          "outputTokens": 36,
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

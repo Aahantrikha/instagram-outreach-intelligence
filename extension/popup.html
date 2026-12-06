@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Log lead</title><link rel="stylesheet" href="popup.css"></head>
+<body><main>
+<h1>Log lead</h1>
+<button id="use-current" class="secondary" type="button">Use current Instagram profile</button>
+<label>Username<input id="username" autocomplete="off" placeholder="username"></label>
+<details><summary>Update a known lead's username <small>(optional)</small></summary>
+<small>Use this only when the Instagram handle changed. Confirm the old and current handles are the same profile; the existing lead ID and outreach history will be preserved.</small>
+<label>Previous username<input id="previous-username" autocomplete="off" maxlength="30" placeholder="old username"></label>
+<label class="check-label"><input id="username-change-confirmed" type="checkbox"> I verified this is the same Instagram profile</label>
+</details>
+<label>Display name<input id="name" autocomplete="off" maxlength="120"></label>
+<label>Notes<textarea id="notes" rows="3" maxlength="2000"></textarea></label>
+<label>Cohort <small>(optional, up to 80 characters)</small><input id="cohort" autocomplete="off" maxlength="80" placeholder="e.g. Q4 campaign"></label>
+<label>Initial outreach draft <small>(saved as a draft only; never sent)</small><textarea id="initial-draft" rows="4" maxlength="4000" placeholder="Write a draft for later review"></textarea></label>
+<label>Follower count <small>(optional, manually verified; up to 15 digits)</small><input id="followers" inputmode="numeric" placeholder="Unknown"></label>
+<label>Following count <small>(optional, manually verified; up to 15 digits)</small><input id="following" inputmode="numeric" placeholder="Unknown"></label>
+<details><summary>Manual profile details <small>(optional)</small></summary>
+<small>Enter only details you personally confirmed from the visible profile. Blank means unknown. This extension does not read profile-page text, cookies, or private endpoints.</small>
+<label>Biography <small>(manual; up to 2,000 characters)</small><textarea id="bio" rows="3" maxlength="2000" placeholder="Leave blank if unknown"></textarea></label>
+<label class="check-label"><input id="bio-empty-confirmed" type="checkbox"> I confirmed the profile has no biography</label>
+<label>Post count <small>(optional, manually verified; up to 15 digits)</small><input id="post-count" inputmode="numeric" placeholder="Unknown"></label>
+<label>Instagram account ID <small>(optional, manually confirmed; digits stay text)</small><input id="instagram-account-id" inputmode="numeric" maxlength="50" placeholder="Unknown"></label>
+<label>Account type <small>(manual confirmation)</small><select id="account-type"><option value="">Unknown</option><option value="business">Business</option><option value="creator">Creator</option><option value="personal">Personal</option></select></label>
+<label>Verified status <small>(manual confirmation)</small><select id="is-verified"><option value="">Unknown</option><option value="true">Yes</option><option value="false">No</option></select></label>
+</details>
+<button id="save">Save lead</button><p id="status" role="status"></p>
+<details><summary>Local n8n setup</summary>
+<label>Webhook URL<input id="endpoint" type="url" placeholder="http://localhost:5678/webhook/outreach/leads-v2"></label>
+<label>Webhook token<input id="token" type="password" autocomplete="off"></label>
+<small>Token is kept in browser session storage and cleared when Chrome closes. Use an n8n Header Auth credential.</small>
+</details></main>
+<script src="profile-url.js"></script><script src="n8n-endpoint.js"></script><script src="lead-text.js"></script><script src="popup.js"></script></body></html>

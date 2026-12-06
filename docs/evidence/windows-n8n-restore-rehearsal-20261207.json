@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "evidenceDate": "2026-12-07",
+  "title": "Disposable Windows n8n user-folder backup and restore rehearsal",
+  "scope": "Local synthetic fixture only; not a customer backup or production deployment approval.",
+  "sourceRuntime": {
+    "platform": "Windows",
+    "n8nVersion": "3.4.4",
+    "sourceTag": "n8n@3.4.4",
+    "sourceCommit": "a527b5e260da5c73392d90a6225169b4343ffabc",
+    "distribution": "Built from the pinned upstream source checkout; not an official container installation.",
+    "targetRuntimeVerified": false
+  },
+  "procedure": {
+    "userFolder": "Task-scoped temporary N8N_USER_FOLDER; path intentionally redacted.",
+    "backupTool": "scripts/backup-n8n.ps1",
+    "archiveFile": "n8n-backup-20261207-015454.zip",
+    "archiveEncrypted": false,
+    "fixtureContainsCustomerData": false,
+    "fixtureContainsStoredCredentials": false,
+    "steps": [
+      "Imported one inactive Lead Intake workflow into a disposable n8n user folder.",
+      "Stopped the source runtime and created the backup archive.",
+      "Extracted the archive into a separate disposable user folder.",
+      "Started n8n from the restored folder on a loopback-only port.",
+      "Queried the restored workflow export and compared it byte-for-byte with the pre-backup export.",
+      "Queried the restored SQLite database read-only for workflow and credential record counts."
+    ]
+  },
+  "archive": {
+    "sha256": "40465DB5CAC72A6662472117BDEA39C4697B0E7D55BF7C887E58DB71A37A1855",
+    "bytes": 510543,
+    "entries": [
+      { "name": "config", "bytes": 56, "containsEncryptionKey": true },
+      { "name": "database.sqlite", "bytes": 2469888 },
+      { "name": "database.sqlite-shm", "bytes": 32768 },
+      { "name": "database.sqlite-wal", "bytes": 4202432 }
+    ],
+    "encryptionKeyValueOrFingerprintRecorded": false
+  },
+  "restoreResult": {
+    "restoredFolderConfigMatchesSource": true,
+    "restoredDatabaseSha256": "F7F74C99403666BBB401C2923DA38DD8C7B371D77DA718E44A751C087D50C5A2",
+    "databaseWorkflowRows": 1,
+    "databaseActiveWorkflowRows": 0,
+    "storedCredentialRecords": 0,
+    "workflowExport": {
+      "name": "Outreach CRM - Lead Intake (v2 Sheets)",
+      "active": false,
+      "nodeCount": 24,
+      "workflowCredentialReferences": 10,
+      "credentialReferenceIdsEmpty": true,
+      "preRestoreSha256": "7959966D6B8E134EEE6A0363DB4E06680AFF2A190A52FC8E69D2B2E0E81A81F8",
+      "postRestoreSha256": "7959966D6B8E134EEE6A0363DB4E06680AFF2A190A52FC8E69D2B2E0E81A81F8",
+      "byteIdentical": true
+    },
+    "healthCheck": {
+      "url": "http://127.0.0.1:18812/healthz",
+      "httpStatus": 200,
+      "statusSource": "Recorded rehearsal result; the retained startup logs corroborate that n8n became ready on 127.0.0.1:18812, but do not themselves contain the HTTP response."
+    },
+    "startupNotes": [
+      "First attempt logged that task-broker port 5679 was already in use.",
+      "Second attempt logged n8n ready on 127.0.0.1:18812 and task broker ready on 127.0.0.1:18813.",
+      "The second attempt warned that the internal Python task runner environment was missing; the tested workflow uses JavaScript nodes and this does not establish general runtime readiness."
+    ],
+    "afterCleanup": {
+      "rehearsalOwnerProcessFound": false,
+      "listenersOnPorts": { "18812": false, "18813": false }
+    },
+    "artifactCleanup": {
+      "folder": "%TEMP%\\outreach-n8n-restore-rehearsal-20261207",
+      "removed": false,
+      "reason": "The exact-path recursive cleanup call was rejected by automatic review. No alternate cleanup method was attempted."
+    }
+  },
+  "limitations": [
+    "No official Docker/container installation was tested.",
+    "No Google or Meta credentials, live Sheets write, or live Meta delivery was tested.",
+    "Native macOS installation and restore remain unverified.",
+    "An actual 8 GB laptop benchmark remains unverified.",
+    "The temporary unencrypted archive contains only this synthetic fixture. Its folder remains under %TEMP% because automatic review rejected the exact-path cleanup call; treat the test key as sensitive until cleanup is authorized."
+  ]
+}

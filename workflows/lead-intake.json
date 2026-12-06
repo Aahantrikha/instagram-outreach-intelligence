@@ -1,0 +1,1616 @@
+{
+  "name": "Outreach CRM - Lead Intake (v2 Sheets)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "outreach/leads-v2",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4f89c115-2c36-4383-9987-57819b377d2e",
+      "name": "Lead Intake Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Outreach webhook token"
+        }
+      },
+      "webhookId": "901315f6-91f9-4a07-ba60-71f2f9043343"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $json.body ?? $json;\r\nconst username = String(input.username ?? '').trim().replace(/^@+/, '').toLowerCase();\r\nif (!/^[a-z0-9._]{1,30}$/.test(username)) throw new Error('Invalid Instagram username');\r\nconst previousUsername = String(input.previousUsername ?? '').trim().replace(/^@+/, '').toLowerCase();\r\nif (previousUsername && !/^[a-z0-9._]{1,30}$/.test(previousUsername)) throw new Error('Invalid previous Instagram username');\r\nconst usernameChangeConfirmed = input.usernameChangeConfirmed === true;\r\nif (previousUsername && previousUsername === username) throw new Error('Previous username must differ from the current username');\r\nif (previousUsername && !usernameChangeConfirmed) throw new Error('Confirm that the previous and current usernames belong to the same profile');\r\nif (!previousUsername && usernameChangeConfirmed) throw new Error('Enter the verified previous username before confirming a username change');\r\nconst clean = (value, max) => {\r\n  const text = String(value ?? '').trim();\r\n  if (text.length > max) throw new Error('Field too long');\r\n  return /^[=+@-]/.test(text) ? \"'\" + text : text;\r\n};\r\nconst count = value => {\r\n  if (value == null || value === '') return '';\r\n  const digits = typeof value === 'string' && value.length > 0 && [...value].every(c => c >= '0' && c <= '9');\r\n  if (typeof value !== 'number' && !digits) throw new Error('Counts must be whole numbers from 0 to 999,999,999,999,999');\r\n  const parsed = Number(value);\r\n  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 999999999999999) throw new Error('Counts must be whole numbers from 0 to 999,999,999,999,999');\r\n  return parsed;\r\n};\r\nconst now = new Date().toISOString();\r\nconst parseIsoTimestamp = value => {\r\n  if (typeof value !== 'string') return null;\r\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);\r\n  if (!match) return null;\r\n  const year = Number(match[1]);\r\n  const month = Number(match[2]);\r\n  const day = Number(match[3]);\r\n  const hour = Number(match[4]);\r\n  const minute = Number(match[5]);\r\n  const second = Number(match[6]);\r\n  const offsetHour = match[10] ? Number(match[10]) : 0;\r\n  const offsetMinute = match[11] ? Number(match[11]) : 0;\r\n  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);\r\n  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\r\n  if (month < 1 || month > 12 || day < 1 || day > daysByMonth[month - 1]\r\n    || hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) return null;\r\n  const timestamp = Date.parse(value);\r\n  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;\r\n};\r\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\r\n  const random = Math.random() * 16 | 0;\r\n  return (c === 'x' ? random : (random & 3 | 8)).toString(16);\r\n});\r\nconst followers = count(input.followers);\r\nconst following = count(input.following);\r\nconst posts = count(input.postCount);\r\nconst displayName = clean(input.displayName, 120);\r\nconst hasMetricInput = followers !== '' || following !== '';\r\nconst hasBioInput = input.bio !== null && input.bio !== undefined;\r\nconst bio = clean(input.bio, 2200);\r\nconst instagramAccountId = String(input.instagramAccountId ?? '').trim();\r\nif (instagramAccountId && !/^\\d{5,30}$/.test(instagramAccountId)) throw new Error('Instagram account ID must be a 5-30 digit identifier');\r\nconst accountType = String(input.accountType ?? '').trim().toLowerCase();\r\nif (accountType && !['business', 'creator', 'personal'].includes(accountType)) throw new Error('Account type must be Business, Creator, or Personal');\r\nconst isVerified = input.isVerified == null || input.isVerified === '' ? '' : input.isVerified;\r\nif (isVerified !== '' && typeof isVerified !== 'boolean') throw new Error('Verified status must be confirmed as yes or no');\r\nconst hasUsernameChange = Boolean(previousUsername);\r\nconst hasManualProfileData = Boolean(displayName || hasBioInput || posts !== '' || instagramAccountId || accountType || isVerified !== '' || hasUsernameChange);\r\nlet profileObservedAt = '';\r\nlet suppliedProfileCapturedAt = '';\r\nif (input.profileCapturedAt !== undefined && input.profileCapturedAt !== null && input.profileCapturedAt !== '') {\r\n  suppliedProfileCapturedAt = parseIsoTimestamp(input.profileCapturedAt);\r\n  if (!suppliedProfileCapturedAt) throw new Error('profileCapturedAt must be ISO-8601 with timezone and a real calendar date');\r\n}\r\nif (hasManualProfileData) profileObservedAt = suppliedProfileCapturedAt || now;\r\nlet capturedAt = '';\r\nlet suppliedCapturedAt = '';\r\nif (input.capturedAt !== undefined && input.capturedAt !== null && input.capturedAt !== '') {\r\n  suppliedCapturedAt = parseIsoTimestamp(input.capturedAt);\r\n  if (!suppliedCapturedAt) throw new Error('capturedAt must be ISO-8601 with timezone and a real calendar date');\r\n}\r\nif (hasMetricInput) capturedAt = suppliedCapturedAt || now;\r\n// Lead Intake only accepts user-confirmed metrics. API observations use the\r\n// separate, credentialed Business Discovery workflow.\r\nconst metricSource = hasMetricInput ? 'manual_user_verified' : 'unknown';\r\nreturn {\r\n  json: {\r\n    username,\r\n    previous_username: previousUsername,\r\n    username_change_confirmed: usernameChangeConfirmed,\r\n    username_change_at: hasUsernameChange ? profileObservedAt : '',\r\n    profile_url: `https://www.instagram.com/${username}/`,\r\n    display_name: displayName,\r\n    display_name_source: displayName ? 'manual_user_verified' : 'unknown',\r\n    display_name_observed_at: displayName ? profileObservedAt : '',\r\n    bio,\r\n    bio_source: hasBioInput ? 'manual_user_verified' : 'unknown',\r\n    bio_observed_at: hasBioInput ? profileObservedAt : '',\r\n    source: 'manual',\r\n    notes: clean(input.notes, 2000),\r\n    cohort: clean(input.cohort, 80),\r\n    initial_draft: clean(input.initialDraft, 4000),\r\n    follower_count: followers,\r\n    follower_source: followers !== '' ? metricSource : 'unknown',\r\n    follower_observed_at: followers !== '' ? capturedAt : '',\r\n    following_count: following,\r\n    following_source: following !== '' ? metricSource : 'unknown',\r\n    following_observed_at: following !== '' ? capturedAt : '',\r\n    post_count: posts,\r\n    post_source: posts !== '' ? 'manual_user_verified' : 'unknown',\r\n    post_observed_at: posts !== '' ? profileObservedAt : '',\r\n    instagram_account_id: instagramAccountId,\r\n    instagram_account_id_source: instagramAccountId ? 'manual_user_verified' : 'unknown',\r\n    instagram_account_id_observed_at: instagramAccountId ? profileObservedAt : '',\r\n    account_type: accountType,\r\n    account_type_source: accountType ? 'manual_user_verified' : 'unknown',\r\n    account_type_observed_at: accountType ? profileObservedAt : '',\r\n    is_verified: isVerified,\r\n    verified_source: isVerified !== '' ? 'manual_user_verified' : 'unknown',\r\n    verified_observed_at: isVerified !== '' ? profileObservedAt : '',\r\n    metrics_source: metricSource,\r\n    metrics_observed_at: capturedAt,\r\n    updated_at: now,\r\n    _created_at: now,\r\n    _new_id: uuid(),\r\n  },\r\n};"
+      },
+      "id": "9009906c-ddf6-4b15-8db8-6fb26b412bb4",
+      "name": "Normalize Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "username",
+              "lookupValue": "={{ $('Normalize Lead').first().json.previous_username || $('Normalize Lead').first().json.username }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "id": "77f92313-1109-4021-a861-d3350cc8cb15",
+      "name": "Find Existing Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        650,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const incoming = $('Normalize Lead').first().json;\r\nconst findRows = name => $(name).all().map(item => item.json).filter(row => row && row.lead_id);\r\nconst foundRows = findRows('Find Existing Lead');\r\nconst collisionRows = findRows('Find Current Username Collision');\r\nconst usernameHistoryRows = findRows('Find Existing Username Change');\r\nconst identityConflict = message => [{ json: {\r\n  identity_conflict: true,\r\n  record_action: 'identity_conflict',\r\n  username: incoming.username,\r\n  conflict_message: message,\r\n} }];\r\nif (foundRows.length > 1) return identityConflict('The selected lead identity matched multiple rows. Review Leads and UsernameHistory before retrying.');\r\nif (collisionRows.length > 1) return identityConflict('The current username matches multiple leads. Review Leads before retrying.');\r\nconst historyLeadIds = [...new Set(usernameHistoryRows.map(row => String(row.lead_id)))];\r\nif (historyLeadIds.length > 1) return identityConflict('The username history maps this change to multiple leads. Review UsernameHistory before retrying.');\r\nconst collision = collisionRows[0] ?? {};\r\nconst requestedRename = Boolean(incoming.previous_username && incoming.previous_username !== incoming.username);\r\nlet found = foundRows[0] ?? (!requestedRename ? collision : {});\r\nlet renameAlreadyApplied = false;\r\nif (incoming.previous_username && !incoming.username_change_confirmed) return identityConflict('Confirm the previous and current usernames belong to the same profile.');\r\nif (requestedRename && found.lead_id && historyLeadIds.length && historyLeadIds[0] !== String(found.lead_id)) {\r\n  return identityConflict('The username history maps this handle change to another lead. Review Leads and UsernameHistory before retrying.');\r\n}\r\nif (requestedRename && !found.lead_id) {\r\n  const historyLeadId = historyLeadIds[0] ?? '';\r\n  if (collision.lead_id && historyLeadId && historyLeadId === String(collision.lead_id)) {\r\n    found = collision;\r\n    renameAlreadyApplied = true;\r\n  } else {\r\n    return identityConflict('The verified previous username was not found. The rename may already be saved; review Leads and UsernameHistory before retrying.');\r\n  }\r\n}\r\nif (requestedRename && found.lead_id && !renameAlreadyApplied && String(found.username ?? '').toLowerCase() !== incoming.previous_username) {\r\n  return identityConflict('The verified previous username did not resolve to the selected lead. Review Leads before retrying.');\r\n}\r\nif (!requestedRename && found.lead_id && String(found.username ?? '').toLowerCase() !== incoming.username) {\r\n  return identityConflict('The selected username did not resolve to the expected lead. Review Leads before retrying.');\r\n}\r\nif (collision.lead_id && found.lead_id && collision.lead_id !== found.lead_id) {\r\n  return identityConflict('The current username already belongs to another lead. Review Leads before retrying.');\r\n}\r\nif (requestedRename && collision.lead_id && collision.lead_id !== found.lead_id) {\r\n  return identityConflict('The current username already belongs to another lead. Review Leads before retrying.');\r\n}\r\nif (found.lead_id && incoming.instagram_account_id && found.instagram_account_id\r\n  && String(incoming.instagram_account_id) !== String(found.instagram_account_id)) {\r\n  return identityConflict('The confirmed Instagram account ID differs from the saved lead. Review the identity before retrying.');\r\n}\r\nconst hasFollower = incoming.follower_count !== '' && incoming.follower_count != null;\r\nconst hasFollowing = incoming.following_count !== '' && incoming.following_count != null;\r\nconst hasMetric = hasFollower || hasFollowing;\r\nconst hasPostCount = incoming.post_count !== '' && incoming.post_count != null;\r\nconst hasIncomingBio = incoming.bio_source === 'manual_user_verified' && Boolean(incoming.bio_observed_at);\r\nconst finalFollowerCount = hasFollower ? incoming.follower_count : (found.follower_count ?? '');\r\nconst finalFollowerSource = hasFollower ? incoming.follower_source : (found.follower_source || 'unknown');\r\nconst finalFollowerObservedAt = hasFollower ? incoming.follower_observed_at : (found.follower_observed_at || '');\r\nconst finalFollowingCount = hasFollowing ? incoming.following_count : (found.following_count ?? '');\r\nconst finalFollowingSource = hasFollowing ? incoming.following_source : (found.following_source || 'unknown');\r\nconst finalFollowingObservedAt = hasFollowing ? incoming.following_observed_at : (found.following_observed_at || '');\r\nconst safeCount = value => {\r\n  if (value === '' || value == null) return null;\r\n  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\\d+$/.test(value))) return null;\r\n  const n = Number(value);\r\n  return Number.isSafeInteger(n) && n >= 0 && n <= 999999999999999 ? n : null;\r\n};\r\nconst followerNumber = safeCount(finalFollowerCount);\r\nconst followingNumber = safeCount(finalFollowingCount);\r\nconst observationTime = value => {\r\n  if (typeof value !== 'string') return null;\r\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);\r\n  if (!match) return null;\r\n  const year = Number(match[1]);\r\n  const month = Number(match[2]);\r\n  const day = Number(match[3]);\r\n  const hour = Number(match[4]);\r\n  const minute = Number(match[5]);\r\n  const second = Number(match[6]);\r\n  const offsetHour = match[10] ? Number(match[10]) : 0;\r\n  const offsetMinute = match[11] ? Number(match[11]) : 0;\r\n  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);\r\n  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\r\n  if (month < 1 || month > 12 || day < 1 || day > daysByMonth[month - 1]\r\n    || hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) return null;\r\n  const parsed = Date.parse(value);\r\n  return Number.isFinite(parsed) ? parsed : null;\r\n};\r\nconst followerObservedTime = observationTime(finalFollowerObservedAt);\r\nconst followingObservedTime = observationTime(finalFollowingObservedAt);\r\nconst knownMetricSources = new Set(['official_api', 'manual_user_verified']);\r\nconst ratioAvailable = followerNumber !== null && followingNumber !== null\r\n  && knownMetricSources.has(finalFollowerSource) && knownMetricSources.has(finalFollowingSource)\r\n  && followerObservedTime !== null && followingObservedTime !== null;\r\nconst ratioObservedAt = ratioAvailable ? new Date(Math.max(followerObservedTime, followingObservedTime)).toISOString() : '';\r\nconst followerFollowingRatio = ratioAvailable && followingNumber > 0 ? followerNumber / followingNumber : '';\r\nconst ratioSource = followerFollowingRatio !== ''\r\n  ? 'derived_from_latest_known_counts'\r\n  : ratioAvailable && followingNumber === 0 ? 'not_calculable_zero_denominator' : 'unknown';\r\n\r\nreturn [{\r\n  json: {\r\n    identity_conflict: false,\r\n    record_action: found.lead_id ? 'updated' : 'created',\r\n    lead_id: found.lead_id || incoming._new_id,\r\n    username: incoming.username,\r\n    profile_url: incoming.profile_url,\r\n    username_changed: requestedRename && found.lead_id && !renameAlreadyApplied && String(found.username ?? '').toLowerCase() !== incoming.username,\r\n    previous_username: requestedRename ? incoming.previous_username : '',\r\n    username_change_at: requestedRename ? incoming.username_change_at : '',\r\n    display_name: incoming.display_name || found.display_name || '',\r\n    display_name_source: incoming.display_name ? incoming.display_name_source : (found.display_name_source || 'unknown'),\r\n    display_name_observed_at: incoming.display_name ? incoming.display_name_observed_at : (found.display_name_observed_at || ''),\r\n    bio: hasIncomingBio ? incoming.bio : (found.bio ?? ''),\r\n    bio_source: hasIncomingBio ? incoming.bio_source : (found.bio_source || 'unknown'),\r\n    bio_observed_at: hasIncomingBio ? incoming.bio_observed_at : (found.bio_observed_at || ''),\r\n    status: found.status || 'new',\r\n    cohort: incoming.cohort || found.cohort || '',\r\n    source: found.source || incoming.source,\r\n    notes: incoming.notes || found.notes || '',\r\n    follower_count: finalFollowerCount,\r\n    follower_source: finalFollowerSource,\r\n    follower_observed_at: finalFollowerObservedAt,\r\n    following_count: finalFollowingCount,\r\n    following_source: finalFollowingSource,\r\n    following_observed_at: finalFollowingObservedAt,\r\n    post_count: hasPostCount ? incoming.post_count : (found.post_count ?? ''),\r\n    post_source: hasPostCount ? incoming.post_source : (found.post_source || 'unknown'),\r\n    post_observed_at: hasPostCount ? incoming.post_observed_at : (found.post_observed_at || ''),\r\n    instagram_account_id: incoming.instagram_account_id || found.instagram_account_id || '',\r\n    instagram_account_id_source: incoming.instagram_account_id ? incoming.instagram_account_id_source : (found.instagram_account_id_source || 'unknown'),\r\n    instagram_account_id_observed_at: incoming.instagram_account_id ? incoming.instagram_account_id_observed_at : (found.instagram_account_id_observed_at || ''),\r\n    account_type: incoming.account_type || found.account_type || '',\r\n    account_type_source: incoming.account_type ? incoming.account_type_source : (found.account_type_source || 'unknown'),\r\n    account_type_observed_at: incoming.account_type ? incoming.account_type_observed_at : (found.account_type_observed_at || ''),\r\n    is_verified: incoming.is_verified !== '' && incoming.is_verified != null ? incoming.is_verified : (found.is_verified ?? ''),\r\n    verified_source: incoming.is_verified !== '' && incoming.is_verified != null ? incoming.verified_source : (found.verified_source || 'unknown'),\r\n    verified_observed_at: incoming.is_verified !== '' && incoming.is_verified != null ? incoming.verified_observed_at : (found.verified_observed_at || ''),\r\n    follower_following_ratio: followerFollowingRatio,\r\n    ratio_source: ratioSource,\r\n    ratio_observed_at: ratioObservedAt,\r\n    metrics_source: hasMetric ? incoming.metrics_source : (found.metrics_source || 'unknown'),\r\n    metrics_observed_at: hasMetric ? incoming.metrics_observed_at : (found.metrics_observed_at || ''),\r\n    created_at: found.created_at || incoming._created_at,\r\n    updated_at: incoming.updated_at,\r\n    last_contacted_at: found.last_contacted_at || '',\r\n    last_replied_at: found.last_replied_at || '',\r\n    next_follow_up_at: found.next_follow_up_at || '',\r\n  },\r\n}];"
+      },
+      "id": "f0eb87f7-2c65-4594-a835-c5403f4cc6dc",
+      "name": "Merge Existing Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        870,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "username": "={{ $json.username }}",
+            "profile_url": "={{ $json.profile_url }}",
+            "display_name": "={{ $json.display_name }}",
+            "bio": "={{ $json.bio }}",
+            "status": "={{ $json.status }}",
+            "cohort": "={{ $json.cohort }}",
+            "source": "={{ $json.source }}",
+            "notes": "={{ $json.notes }}",
+            "follower_count": "={{ $json.follower_count }}",
+            "follower_source": "={{ $json.follower_source }}",
+            "follower_observed_at": "={{ $json.follower_observed_at }}",
+            "following_count": "={{ $json.following_count }}",
+            "following_source": "={{ $json.following_source }}",
+            "following_observed_at": "={{ $json.following_observed_at }}",
+            "metrics_source": "={{ $json.metrics_source }}",
+            "metrics_observed_at": "={{ $json.metrics_observed_at }}",
+            "created_at": "={{ $json.created_at }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "last_contacted_at": "={{ $json.last_contacted_at }}",
+            "last_replied_at": "={{ $json.last_replied_at }}",
+            "next_follow_up_at": "={{ $json.next_follow_up_at }}",
+            "post_count": "={{ $json.post_count }}",
+            "post_source": "={{ $json.post_source }}",
+            "post_observed_at": "={{ $json.post_observed_at }}",
+            "bio_source": "={{ $json.bio_source }}",
+            "bio_observed_at": "={{ $json.bio_observed_at }}",
+            "display_name_source": "={{ $json.display_name_source }}",
+            "display_name_observed_at": "={{ $json.display_name_observed_at }}",
+            "instagram_account_id_source": "={{ $json.instagram_account_id_source }}",
+            "instagram_account_id_observed_at": "={{ $json.instagram_account_id_observed_at }}",
+            "account_type": "={{ $json.account_type }}",
+            "account_type_source": "={{ $json.account_type_source }}",
+            "account_type_observed_at": "={{ $json.account_type_observed_at }}",
+            "is_verified": "={{ $json.is_verified }}",
+            "verified_source": "={{ $json.verified_source }}",
+            "verified_observed_at": "={{ $json.verified_observed_at }}",
+            "follower_following_ratio": "={{ $json.follower_following_ratio }}",
+            "ratio_source": "={{ $json.ratio_source }}",
+            "ratio_observed_at": "={{ $json.ratio_observed_at }}"
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "profile_url",
+              "displayName": "profile_url",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name",
+              "displayName": "display_name",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio",
+              "displayName": "bio",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cohort",
+              "displayName": "cohort",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_count",
+              "displayName": "follower_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_count",
+              "displayName": "following_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metrics_source",
+              "displayName": "metrics_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metrics_observed_at",
+              "displayName": "metrics_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_contacted_at",
+              "displayName": "last_contacted_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_replied_at",
+              "displayName": "last_replied_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "next_follow_up_at",
+              "displayName": "next_follow_up_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_count",
+              "displayName": "post_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_source",
+              "displayName": "follower_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_observed_at",
+              "displayName": "follower_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_source",
+              "displayName": "following_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_observed_at",
+              "displayName": "following_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_source",
+              "displayName": "post_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_observed_at",
+              "displayName": "post_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio_source",
+              "displayName": "bio_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio_observed_at",
+              "displayName": "bio_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name_source",
+              "displayName": "display_name_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name_observed_at",
+              "displayName": "display_name_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "instagram_account_id_source",
+              "displayName": "instagram_account_id_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "instagram_account_id_observed_at",
+              "displayName": "instagram_account_id_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type",
+              "displayName": "account_type",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type_source",
+              "displayName": "account_type_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type_observed_at",
+              "displayName": "account_type_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "is_verified",
+              "displayName": "is_verified",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verified_source",
+              "displayName": "verified_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verified_observed_at",
+              "displayName": "verified_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_following_ratio",
+              "displayName": "follower_following_ratio",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ratio_source",
+              "displayName": "ratio_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ratio_observed_at",
+              "displayName": "ratio_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3770aef0-08f2-4cfd-9faf-2238e2ae6948",
+      "name": "Upsert Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1090,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// n8n Code node source: add idempotent latest profile observations to MetricHistory.\nconst input = $('Normalize Lead').first().json;\nconst lead = $('Merge Existing Lead').first().json;\nconst rows = [];\nconst add = (metric_name, metric_value, observed_at, source) => {\n  if (metric_value === '' || metric_value == null || !observed_at || !source || source === 'unknown') return;\n  rows.push({\n    metric_observation_id: `${lead.lead_id}|${metric_name}|${observed_at}|${source}`,\n    lead_id: lead.lead_id,\n    username: lead.username,\n    observed_at,\n    metric_name,\n    metric_value,\n    source,\n    source_reference: '',\n    verified_by: '',\n    created_at: input.updated_at,\n  });\n};\n\nadd('followers', input.follower_count, input.follower_observed_at, input.follower_source);\nadd('following', input.following_count, input.following_observed_at, input.following_source);\nadd('posts', input.post_count, input.post_observed_at, input.post_source);\nif (lead.follower_following_ratio !== '' && lead.follower_following_ratio != null\n  && lead.ratio_observed_at && lead.ratio_source === 'derived_from_latest_known_counts') {\n  add('follower_following_ratio', lead.follower_following_ratio, lead.ratio_observed_at, lead.ratio_source);\n}\nreturn [{ json: { skipMetricHistory: rows.length === 0, observations: rows } }];"
+      },
+      "id": "8d2bb186-5755-4b99-b83e-3432790596e6",
+      "name": "Build Metric Observations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1310,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "MetricHistory"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "metric_observation_id"
+          ],
+          "schema": [
+            {
+              "id": "metric_observation_id",
+              "displayName": "metric_observation_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "observed_at",
+              "displayName": "observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metric_name",
+              "displayName": "metric_name",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metric_value",
+              "displayName": "metric_value",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source_reference",
+              "displayName": "source_reference",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verified_by",
+              "displayName": "verified_by",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ba02da6-ff7f-41c8-91c4-6b419274caa6",
+      "name": "Upsert Metric History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1530,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:$('Merge Existing Lead').first().json.record_action, username:$('Merge Existing Lead').first().json.username, lead_id:$('Merge Existing Lead').first().json.lead_id} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "5036ce22-3b62-4f31-9493-374f6e7c13ad",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1310,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7b5a5405-e873-48f7-a7a6-bfd84b5549e1",
+              "leftValue": "={{ $json.skipMetricHistory }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "1c54d8f4-58b7-46d9-8dad-b5273a6fc48f",
+      "name": "Any Metrics?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1310,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.first().json.observations; return rows.map(json=>({json}));"
+      },
+      "id": "ded01ba2-c43f-4665-9d34-ff0f5a3d45ce",
+      "name": "Expand Metric Observations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1510,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "MetricHistory"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "metric_observation_id",
+              "lookupValue": "={{ $json.metric_observation_id }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "dadb20ae-ac18-4637-91b7-a977c24b9a17",
+      "name": "Find Existing Metric",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1730,
+        240
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const incomingItems=$('Expand Metric Observations').all().map(x=>x.json);\nconst foundItems=$input.all().map(x=>x.json);\nreturn incomingItems.map(incoming=>{const found=foundItems.find(x=>x.metric_observation_id===incoming.metric_observation_id)||{};return {json:{...incoming,source_reference:found.source_reference||incoming.source_reference||'',verified_by:found.verified_by||incoming.verified_by||'',created_at:found.created_at||incoming.created_at}};});"
+      },
+      "id": "379f3d68-4924-4a2a-8b59-5374ebb8d276",
+      "name": "Preserve Metric Review Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1950,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2d9121cc-3553-47da-8eac-6a633c5e2405",
+              "leftValue": "={{ $('Normalize Lead').first().json.initial_draft !== '' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c2bc3247-b0fa-495e-a3dd-021aa32f80f5",
+      "name": "Initial Draft Present?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1310,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OutreachHistory"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "outreach_id",
+              "lookupValue": "={{ $('Merge Existing Lead').first().json.lead_id + '|initial_draft' }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "53772ac6-d1fc-4a76-b9af-0780b8570dfd",
+      "name": "Find Existing Initial Draft",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1530,
+        460
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Upsert one initial draft per lead. Retries preserve review and send fields.\r\nconst lead = $('Merge Existing Lead').first().json;\r\nconst input = $('Normalize Lead').first().json;\r\nconst outreachId = `${lead.lead_id}|initial_draft`;\r\nconst found = $input.all().map(item => item.json).find(row => row.outreach_id === outreachId);\r\nconst has = key => found && Object.prototype.hasOwnProperty.call(found, key);\r\nreturn [{ json: {\r\n  outreach_id: outreachId,\r\n  lead_id: lead.lead_id,\r\n  username: lead.username,\r\n  occurred_at: has('occurred_at') ? found.occurred_at : input.updated_at,\r\n  event_type: has('event_type') && found.event_type ? found.event_type : 'draft_created',\r\n  channel: has('channel') ? found.channel : 'instagram',\r\n  draft_text: has('draft_text') ? found.draft_text : input.initial_draft,\r\n  sent_text: has('sent_text') ? found.sent_text : '',\r\n  approval_at: has('approval_at') ? found.approval_at : '',\r\n  approval_by: has('approval_by') ? found.approval_by : '',\r\n  outcome: has('outcome') ? found.outcome : 'draft',\r\n  source: has('source') ? found.source : 'manual',\r\n  notes: has('notes') ? found.notes : '',\r\n  created_at: has('created_at') ? found.created_at : input.updated_at,\r\n  contact_key: has('contact_key') ? found.contact_key : outreachId,\r\n} }];"
+      },
+      "id": "b51f5f4b-b561-4de2-9b0b-5a2c64d069e9",
+      "name": "Merge Existing Initial Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "OutreachHistory"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "outreach_id": "={{ $json.outreach_id }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "username": "={{ $json.username }}",
+            "occurred_at": "={{ $json.occurred_at }}",
+            "event_type": "={{ $json.event_type }}",
+            "channel": "={{ $json.channel }}",
+            "draft_text": "={{ $json.draft_text }}",
+            "sent_text": "={{ $json.sent_text }}",
+            "approval_at": "={{ $json.approval_at }}",
+            "approval_by": "={{ $json.approval_by }}",
+            "outcome": "={{ $json.outcome }}",
+            "source": "={{ $json.source }}",
+            "notes": "={{ $json.notes }}",
+            "created_at": "={{ $json.created_at }}",
+            "contact_key": "={{ $json.contact_key }}"
+          },
+          "matchingColumns": [
+            "outreach_id"
+          ],
+          "schema": [
+            {
+              "id": "outreach_id",
+              "displayName": "outreach_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "draft_text",
+              "displayName": "draft_text",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "sent_text",
+              "displayName": "sent_text",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "approval_at",
+              "displayName": "approval_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "approval_by",
+              "displayName": "approval_by",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "contact_key",
+              "displayName": "contact_key",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94d187bf-2685-42e8-b859-d71be3063955",
+      "name": "Upsert Initial Draft",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1970,
+        460
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "username",
+              "lookupValue": "={{ $('Normalize Lead').first().json.username }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "id": "d0cd3bfb-7cf8-4d01-8f14-bd9a048c5aa1",
+      "name": "Find Current Username Collision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        870,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a3612b12-7e4d-4cad-a9ac-6d713cf59b27",
+              "leftValue": "={{ $json.identity_conflict === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "48661fa9-b226-40e4-91f7-7f3542e54234",
+      "name": "Identity Conflict?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1090,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,status:'identity_conflict',message:$json.conflict_message || 'Review the lead identity before retrying.'} }}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "id": "9900f51e-5c47-49c1-b9ca-3558ab7af0a0",
+      "name": "Respond Identity Conflict",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1310,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d21dbe17-d8dd-4b2e-9d4b-f29da58672bb",
+              "leftValue": "={{ $('Merge Existing Lead').first().json.username_changed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "5968a01f-721b-42f5-b925-811b05fa2ded",
+      "name": "Username Changed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1310,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// n8n Code node source: append an idempotent human-confirmed username change event.\nconst lead = $('Merge Existing Lead').first().json;\nif (lead.identity_conflict || !lead.username_changed) return [];\nconst changedAt = lead.username_change_at || lead.updated_at;\nreturn [{\n  json: {\n    username_change_id: `${lead.lead_id}|${lead.previous_username}|${lead.username}|${changedAt}`,\n    lead_id: lead.lead_id,\n    previous_username: lead.previous_username,\n    current_username: lead.username,\n    changed_at: changedAt,\n    source: 'manual_user_verified',\n    confirmed_by: '',\n    created_at: changedAt,\n  },\n}];"
+      },
+      "id": "c5e9f11e-3cf2-4568-96aa-bb135489a750",
+      "name": "Build Username Change Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1530,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "UsernameHistory"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "username_change_id": "={{ $json.username_change_id }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "previous_username": "={{ $json.previous_username }}",
+            "current_username": "={{ $json.current_username }}",
+            "changed_at": "={{ $json.changed_at }}",
+            "source": "={{ $json.source }}",
+            "confirmed_by": "={{ $json.confirmed_by }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "matchingColumns": [
+            "username_change_id"
+          ],
+          "schema": [
+            {
+              "id": "username_change_id",
+              "displayName": "username_change_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "previous_username",
+              "displayName": "previous_username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "current_username",
+              "displayName": "current_username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "changed_at",
+              "displayName": "changed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "confirmed_by",
+              "displayName": "confirmed_by",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2ad91465-a6dd-47be-92f9-7339843272b1",
+      "name": "Upsert Username History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1750,
+        240
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "UsernameHistory"
+        },
+        "filtersUI": {
+          "combineFilters": "AND",
+          "values": [
+            {
+              "lookupColumn": "previous_username",
+              "lookupValue": "={{ $('Normalize Lead').first().json.previous_username }}"
+            },
+            {
+              "lookupColumn": "current_username",
+              "lookupValue": "={{ $('Normalize Lead').first().json.username }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "id": "3ed8e769-0839-4bdd-a5c9-07a83cfe3e0f",
+      "name": "Find Existing Username Change",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1090,
+        560
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Restore the validated lead record after the UsernameHistory Sheets upsert.\nreturn [{ json: $('Merge Existing Lead').first().json }];"
+      },
+      "id": "98f0a3c3-22ca-4a0f-86df-e3625952a934",
+      "name": "Restore Lead After Username History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1970,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Lead Intake Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Find Current Username Collision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Identity Conflict?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Lead": {
+      "main": [
+        [
+          {
+            "node": "Initial Draft Present?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Metric Observations": {
+      "main": [
+        [
+          {
+            "node": "Any Metrics?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Metrics?": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Expand Metric Observations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Metric Observations": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Metric",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Metric History": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Metric": {
+      "main": [
+        [
+          {
+            "node": "Preserve Metric Review Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preserve Metric Review Fields": {
+      "main": [
+        [
+          {
+            "node": "Upsert Metric History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initial Draft Present?": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Initial Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Metric Observations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Initial Draft": {
+      "main": [
+        [
+          {
+            "node": "Merge Existing Initial Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Existing Initial Draft": {
+      "main": [
+        [
+          {
+            "node": "Upsert Initial Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Initial Draft": {
+      "main": [
+        [
+          {
+            "node": "Build Metric Observations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Current Username Collision": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Username Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identity Conflict?": {
+      "main": [
+        [
+          {
+            "node": "Respond Identity Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Username Changed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Username Changed?": {
+      "main": [
+        [
+          {
+            "node": "Build Username Change Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Username Change Record": {
+      "main": [
+        [
+          {
+            "node": "Upsert Username History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Username History": {
+      "main": [
+        [
+          {
+            "node": "Restore Lead After Username History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Username Change": {
+      "main": [
+        [
+          {
+            "node": "Merge Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Lead After Username History": {
+      "main": [
+        [
+          {
+            "node": "Upsert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "versionId": "971fcacd-db8f-4619-b96c-97c1b97061e7",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

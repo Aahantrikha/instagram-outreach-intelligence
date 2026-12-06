@@ -1,0 +1,181 @@
+{
+  "name": "Outreach CRM - Redacted Error Log",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "14e6429d-3862-45c5-9616-fb98f7e85b02",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// n8n Code node source: project only safe, actionable metadata from Error Trigger.\nconst event = $json ?? {};\nconst execution = event.execution ?? {};\nconst workflow = event.workflow ?? {};\nconst allowedWorkflows = [\"Outreach CRM - Lead Intake (v2 Sheets)\",\"Outreach CRM - Meta Message Events\",\"Outreach CRM - Meta Read Receipts\",\"Outreach CRM - Official Profile Enrichment (Business Discovery)\"];\nconst allowedNodes = [\"Any Metrics?\",\"Attach Lead Identity\",\"Attach Original Outreach Link\",\"Build Follow-up Draft\",\"Build Metric Observations\",\"Build Username Change Record\",\"Bundle Contact Message History For Draft\",\"Bundle Draft Configuration\",\"Bundle Prior Outreach For Draft\",\"Classify Message Events\",\"Collect Contact Draft Cancellations\",\"Expand Contact Draft Cancellations\",\"Expand Metric Observations\",\"Fetch Business Discovery\",\"Find Authorized Identity\",\"Find Contact Message History For Draft\",\"Find Current Username Collision\",\"Find Exact Original Outreach\",\"Find Existing Draft\",\"Find Existing Initial Draft\",\"Find Existing Lead\",\"Find Existing Message\",\"Find Existing Metric\",\"Find Existing Suppression Record\",\"Find Existing Username Change\",\"Find Lead Profile For Draft\",\"Find Pending Drafts For Contact\",\"Find Prior Outreach For Draft\",\"Has Pending Contact Drafts\",\"Identity Conflict?\",\"Initial Draft Present?\",\"Join Cancellation Result\",\"Join Contact Cancellation\",\"Join Event Results\",\"Lead Exists?\",\"Lead Identity Conflict?\",\"Lead Intake Webhook\",\"Merge Existing Initial Draft\",\"Merge Existing Lead\",\"Merged Identity Conflict?\",\"Meta Message Intake\",\"Meta Read Receipt Intake\",\"Metrics Available?\",\"Needs Follow-up Draft\",\"No Contact Drafts To Cancel\",\"Normalize Business Discovery\",\"Normalize Lead\",\"Personalize Follow-up Draft\",\"Prepare Event Draft Link\",\"Prepare Event Without Draft\",\"Prepare Suppression Record\",\"Preserve Human Draft State\",\"Preserve Human Review Fields\",\"Preserve Metric Review Fields\",\"Profile Enrichment Webhook\",\"Read Draft Configuration\",\"Resolve Existing Lead\",\"Respond Accepted\",\"Respond Identity Conflict\",\"Respond Lead Not Found\",\"Respond Receipts Accepted\",\"Respond Success\",\"Respond Unavailable\",\"Restore Lead After Username History\",\"Return Event Without Draft\",\"Return Linked Event\",\"Summarize Contact Draft Cancellations\",\"Supported Data Available?\",\"Tag Draft Configuration For Draft\",\"Tag Message History For Draft\",\"Tag Prior Outreach For Draft\",\"Upsert Contact Draft Cancellations\",\"Upsert Enriched Lead\",\"Upsert Event Draft Link\",\"Upsert Event Without Draft\",\"Upsert Follow-up Draft\",\"Upsert Initial Draft\",\"Upsert Lead\",\"Upsert Message Events\",\"Upsert Metric History\",\"Upsert Read Receipts\",\"Upsert Suppression Record\",\"Upsert Username History\",\"Username Changed?\",\"Validate Message Events\",\"Validate Read Receipts\",\"Validate Request\"];\n\nconst stableId = value => {\n  const text = String(value ?? '').trim();\n  return /^[A-Za-z0-9_.-]{1,100}$/.test(text) ? text : '';\n};\nconst workflowId = stableId(workflow.id);\nconst executionId = stableId(execution.id);\nif (!workflowId || !executionId) throw new Error('Error event is missing stable execution identifiers');\n\nconst requestedWorkflowName = typeof workflow.name === 'string' ? workflow.name : '';\nconst requestedNodeName = typeof execution.lastNodeExecuted === 'string' ? execution.lastNodeExecuted : '';\nconst workflowName = allowedWorkflows.includes(requestedWorkflowName) ? requestedWorkflowName : 'Unrecognized workflow';\nconst nodeName = allowedNodes.includes(requestedNodeName) ? requestedNodeName : 'Unknown node';\nconst cell = value => /^[\\s]*[=+@-]/.test(value) ? `'${value}` : value;\n\nreturn { json: {\n  error_id: cell(`${workflowId}|${executionId}`),\n  // Error Trigger does not expose a dependable failure timestamp in its public\n  // payload. This is explicitly the time the redacted event was recorded.\n  occurred_at: new Date().toISOString(),\n  workflow_name: cell(workflowName),\n  node_name: cell(nodeName),\n  execution_id: cell(executionId),\n  // Raw provider messages, stack traces, URLs, webhook payloads and credential\n  // data are intentionally omitted. Do not infer retryability without evidence.\n  error_code: 'workflow_execution_failed',\n  retryable: 'unknown',\n  resolution_status: 'open',\n} };"
+      },
+      "id": "32850643-a513-44a9-8e18-0a0d3e72ebf8",
+      "name": "Project Safe Error Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Error Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "error_id": "={{ $json.error_id }}",
+            "occurred_at": "={{ $json.occurred_at }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "node_name": "={{ $json.node_name }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "error_code": "={{ $json.error_code }}",
+            "retryable": "={{ $json.retryable }}",
+            "resolution_status": "={{ $json.resolution_status }}"
+          },
+          "matchingColumns": [
+            "error_id"
+          ],
+          "schema": [
+            {
+              "id": "error_id",
+              "displayName": "error_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "error_code",
+              "displayName": "error_code",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "retryable",
+              "displayName": "retryable",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "resolution_status",
+              "displayName": "resolution_status",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bdbb6ce1-0189-420e-8d9d-2b3cfdd85e29",
+      "name": "Upsert Redacted Error Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        640,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Project Safe Error Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Project Safe Error Fields": {
+      "main": [
+        [
+          {
+            "node": "Upsert Redacted Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "versionId": "403be8f4-8930-4dd6-bd51-98dc8455293b",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

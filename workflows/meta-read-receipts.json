@@ -1,0 +1,146 @@
+{
+  "name": "Outreach CRM - Meta Read Receipts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meta/read-receipts",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d323aa87-82cd-4454-9ab8-6d8f05258ff1",
+      "name": "Meta Read Receipt Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "ed7262e2-7474-48a4-981a-a648fc02ed3f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Meta relay token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const body=$json.body??$json; if(!Array.isArray(body.events)||body.events.length===0) throw new Error('non-empty receipt events array required'); if(body.events.length>1000) throw new Error('too many receipt events'); const esc=v=>{const s=String(v??'');return /^[\\s]*[=+@-]/.test(s)?\"'\"+s:s;}; return body.events.map(e=>{if(!e||e.event_kind!=='read_receipt'||typeof e.receipt_event_id!=='string'||!/^seen-[a-f0-9]{64}$/.test(e.receipt_event_id)) throw new Error('invalid receipt event ID'); for(const k of ['account_id','sender_id','recipient_id']) if(typeof e[k]!=='string'||!e[k].trim()) throw new Error(k+' required'); if(typeof e.event_at!=='string'||!Number.isFinite(Date.parse(e.event_at))||typeof e.received_at!=='string'||!Number.isFinite(Date.parse(e.received_at))) throw new Error('valid event_at and received_at required'); if(typeof e.read_payload_json!=='string'||e.read_payload_json.length>10000) throw new Error('valid read payload required'); let read; try{read=JSON.parse(e.read_payload_json);}catch{throw new Error('invalid read payload JSON');} if(!read||typeof read!=='object'||Array.isArray(read)) throw new Error('read payload must be an object'); return {json:{receipt_event_id:esc(e.receipt_event_id),account_id:esc(e.account_id),sender_id:esc(e.sender_id),recipient_id:esc(e.recipient_id),event_at:e.event_at,received_at:e.received_at,read_payload_json:esc(e.read_payload_json)}};});"
+      },
+      "id": "b4802a03-c3a7-4206-aa47-62f7ad940885",
+      "name": "Validate Read Receipts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "MessageReceipts"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "receipt_event_id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a5f7fdcb-8303-4d45-b8c8-5d1a73c513d3",
+      "name": "Upsert Read Receipts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        680,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, accepted:$input.all().length} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8571e5cf-c8ef-42dc-97b0-1fcae411c42c",
+      "name": "Respond Receipts Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Meta Read Receipt Intake": {
+      "main": [
+        [
+          {
+            "node": "Validate Read Receipts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Read Receipts": {
+      "main": [
+        [
+          {
+            "node": "Upsert Read Receipts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Read Receipts": {
+      "main": [
+        [
+          {
+            "node": "Respond Receipts Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "versionId": "9da93f7e-8486-4b69-a1f8-9427762043bd",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

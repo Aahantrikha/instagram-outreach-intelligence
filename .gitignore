@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+node_modules/
+.n8n/
+*.sqlite
+*.sqlite-*
+*.db
+*.zip
+*.log

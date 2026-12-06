@@ -1,0 +1,1073 @@
+{
+  "name": "Outreach CRM - Official Profile Enrichment (Business Discovery)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "outreach/profile-enrichment",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c25a9c99-13ad-47b8-9a46-0801010577a0",
+      "name": "Profile Enrichment Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Outreach webhook token"
+        }
+      },
+      "webhookId": "61ef2cb0-3394-4784-9cd0-d21a53783f36"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// n8n Code node source: validate an explicit request for one Business Discovery lookup.\nconst body = $json.body ?? $json;\nconst username = String(body.username ?? '').trim().replace(/^@+/, '').toLowerCase();\nif (!/^[a-z0-9._]{1,30}$/.test(username)) throw new Error('Invalid Instagram username');\n\nconst callerInstagramAccountId = String(body.caller_instagram_account_id ?? '').trim();\nif (!/^\\d{5,30}$/.test(callerInstagramAccountId)) throw new Error('caller_instagram_account_id must be a professional Instagram user ID');\n\nconst requestId = String(body.request_id ?? '').trim();\nif (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) throw new Error('request_id must be a stable 16-100 character idempotency key');\n\nreturn { json: { username, caller_instagram_account_id: callerInstagramAccountId, request_id: requestId } };"
+      },
+      "id": "8eae6da9-3323-4a2b-8e63-2e867ece62b6",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "username",
+              "lookupValue": "={{ $('Validate Request').first().json.username }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "id": "4cffbbd9-c704-4863-a5d1-73be2d3d4796",
+      "name": "Find Existing Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        650,
+        320
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Resolve the full username read result before allowing enrichment to reach Meta.\nconst request = $('Validate Request').first().json;\nconst canonicalize = value => String(value ?? '').trim().replace(/^@/, '').toLowerCase();\nconst requestedUsername = canonicalize(request.username);\nconst matches = $input.all().map(item => item.json).filter(row =>\n  row && canonicalize(row.username) === requestedUsername,\n);\n\nif (matches.length > 1) {\n  return [{\n    json: {\n      status: 'identity_conflict',\n      reason: 'multiple_leads_for_username',\n      username: request.username,\n      request_id: request.request_id,\n      match_count: matches.length,\n    },\n  }];\n}\n\nif (matches.length === 0) {\n  return [{ json: { status: 'not_found', username: request.username, request_id: request.request_id } }];\n}\n\nconst leadId = String(matches[0].lead_id ?? '').trim();\nif (!leadId) {\n  return [{\n    json: {\n      status: 'identity_conflict',\n      reason: 'lead_missing_stable_id',\n      username: request.username,\n      request_id: request.request_id,\n      match_count: 1,\n    },\n  }];\n}\n\nreturn [{ json: { status: 'found', lead_id: matches[0].lead_id, username: request.username, request_id: request.request_id } }];"
+      },
+      "id": "ef879240-177b-4e68-b5b4-51995fd5f49d",
+      "name": "Resolve Existing Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        870,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5b9736ab-4573-4f25-9739-bafceba7991f",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "identity_conflict",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "2e083c98-e83c-489a-9bce-f5cbe785695b",
+      "name": "Lead Identity Conflict?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1090,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "70c640ab-780f-4957-931f-355527a1ea82",
+              "leftValue": "={{ $json.lead_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c5a03c5f-8c93-45b6-9a3e-690915f4500c",
+      "name": "Lead Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1310,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.facebook.com/v27.0/' + $('Validate Request').first().json.caller_instagram_account_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ 'business_discovery.username(' + $('Validate Request').first().json.username + '){username,id,biography,followers_count,media_count}' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "ee370b9f-4196-41e0-bf89-6862c0616b54",
+      "name": "Fetch Business Discovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1090,
+        240
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Meta Facebook User Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// n8n Code node source: accept only documented Business Discovery public metrics.\r\nconst request = $('Validate Request').first().json;\r\nconst response = $json.body ?? $json;\r\nconst unavailable = reason => ({\r\n  json: { status: 'unavailable', reason, username: request.username, request_id: request.request_id },\r\n});\r\n\r\nif (response?.error) {\r\n  const code = Number(response.error.code);\r\n  return unavailable(Number.isSafeInteger(code) && code > 0 ? `meta_api_error_${code}` : 'meta_api_error');\r\n}\r\n\r\nconst profile = response?.business_discovery;\r\nif (!profile || typeof profile !== 'object' || Array.isArray(profile)) return unavailable('target_not_found_or_not_eligible');\r\nif (typeof profile.username === 'string' && profile.username.toLowerCase() !== request.username) {\r\n  return unavailable('returned_username_mismatch');\r\n}\r\nif (typeof profile.username !== 'string') return unavailable('returned_username_mismatch');\r\n\r\nlet instagramAccountId = null;\r\nif (profile.id !== undefined && profile.id !== null) {\r\n  if (typeof profile.id !== 'string' || !/^\\d{5,30}$/.test(profile.id)) return unavailable('invalid_target_account_id');\r\n  instagramAccountId = profile.id;\r\n}\r\n\r\nconst validMetric = value => Number.isSafeInteger(value) && value >= 0 && value <= 999999999999999;\r\nconst followerCount = validMetric(profile.followers_count) ? profile.followers_count : null;\r\nconst postCount = validMetric(profile.media_count) ? profile.media_count : null;\r\nconst bio = typeof profile.biography === 'string' ? profile.biography : null;\r\n// `biography` is Public; `name` is not and remains user-confirmed.\r\nif (followerCount === null && postCount === null && instagramAccountId === null && bio === null) return unavailable('no_supported_fields_returned');\r\n\r\nreturn {\r\n  json: {\r\n    status: 'ok',\r\n    username: request.username,\r\n    request_id: request.request_id,\r\n    instagram_account_id: instagramAccountId,\r\n    bio,\r\n    follower_count: followerCount,\r\n    post_count: postCount,\r\n    observed_at: new Date().toISOString(),\r\n  },\r\n};"
+      },
+      "id": "25ab55a9-1bed-4679-88bf-1648bc7e67a8",
+      "name": "Normalize Business Discovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1310,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b3420d4-a3a4-41dd-9494-69c0a326ec82",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "250bd15b-d55f-40b6-a76b-74db9f3e19df",
+      "name": "Supported Data Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1530,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// n8n Code node source: preserve the existing lead and lifecycle fields.\r\nconst profile = $('Normalize Business Discovery').first().json;\r\nconst canonicalize = value => String(value ?? '').trim().replace(/^@/, '').toLowerCase();\r\nconst matchingRows = $('Find Existing Lead').all().map(item => item.json).filter(row =>\r\n  row && canonicalize(row.username) === canonicalize(profile.username),\r\n);\r\nif (matchingRows.length > 1) return [{ json: {\r\n  status: 'identity_conflict',\r\n  reason: 'multiple_leads_for_username',\r\n  username: profile.username,\r\n  request_id: profile.request_id,\r\n  match_count: matchingRows.length,\r\n} }];\r\nconst found = matchingRows[0] ?? {};\r\nif (!found.lead_id) return [{ json: {\r\n  status: matchingRows.length ? 'identity_conflict' : 'lead_not_found',\r\n  reason: matchingRows.length ? 'lead_missing_stable_id' : undefined,\r\n  username: profile.username,\r\n  request_id: profile.request_id,\r\n} }];\r\n\r\nconst hasBiography = typeof profile.bio === 'string';\r\nconst biography = hasBiography && /^[\\s]*[=+@-]/.test(profile.bio) ? \"'\" + profile.bio : profile.bio;\r\nconst hasFollowerCount = profile.follower_count !== null;\r\nconst finalFollowerCount = hasFollowerCount ? profile.follower_count : (found.follower_count ?? '');\r\nconst finalFollowerSource = hasFollowerCount ? 'official_api' : (found.follower_source || 'unknown');\r\nconst finalFollowerObservedAt = hasFollowerCount ? profile.observed_at : (found.follower_observed_at || '');\r\nconst finalFollowingCount = found.following_count ?? '';\r\nconst finalFollowingSource = found.following_source || 'unknown';\r\nconst finalFollowingObservedAt = found.following_observed_at || '';\r\nconst safeCount = value => {\r\n  if (value === '' || value == null) return null;\r\n  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\\d+$/.test(value))) return null;\r\n  const n = Number(value);\r\n  return Number.isSafeInteger(n) && n >= 0 && n <= 999999999999999 ? n : null;\r\n};\r\nconst followerNumber = safeCount(finalFollowerCount);\r\nconst followingNumber = safeCount(finalFollowingCount);\r\nconst observationTime = value => {\r\n  if (typeof value !== 'string') return null;\r\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);\r\n  if (!match) return null;\r\n  const year = Number(match[1]);\r\n  const month = Number(match[2]);\r\n  const day = Number(match[3]);\r\n  const hour = Number(match[4]);\r\n  const minute = Number(match[5]);\r\n  const second = Number(match[6]);\r\n  const offsetHour = match[10] ? Number(match[10]) : 0;\r\n  const offsetMinute = match[11] ? Number(match[11]) : 0;\r\n  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);\r\n  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\r\n  if (month < 1 || month > 12 || day < 1 || day > daysByMonth[month - 1]\r\n    || hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) return null;\r\n  const parsed = Date.parse(value);\r\n  return Number.isFinite(parsed) ? parsed : null;\r\n};\r\nconst followerObservedTime = observationTime(finalFollowerObservedAt);\r\nconst followingObservedTime = observationTime(finalFollowingObservedAt);\r\nconst knownMetricSources = new Set(['official_api', 'manual_user_verified']);\r\nconst ratioAvailable = followerNumber !== null && followingNumber !== null\r\n  && knownMetricSources.has(finalFollowerSource) && knownMetricSources.has(finalFollowingSource)\r\n  && followerObservedTime !== null && followingObservedTime !== null;\r\nconst ratioObservedAt = ratioAvailable ? new Date(Math.max(followerObservedTime, followingObservedTime)).toISOString() : '';\r\nconst followerFollowingRatio = ratioAvailable && followingNumber > 0 ? followerNumber / followingNumber : '';\r\nconst ratioSource = followerFollowingRatio !== ''\r\n  ? 'derived_from_latest_known_counts'\r\n  : ratioAvailable && followingNumber === 0 ? 'not_calculable_zero_denominator' : 'unknown';\r\nreturn [{\r\n  json: {\r\n    lead_id: found.lead_id,\r\n    instagram_account_id: profile.instagram_account_id ?? found.instagram_account_id ?? '',\r\n    instagram_account_id_source: profile.instagram_account_id ? 'official_api' : (found.instagram_account_id_source || 'unknown'),\r\n    instagram_account_id_observed_at: profile.instagram_account_id ? profile.observed_at : (found.instagram_account_id_observed_at || ''),\r\n    username: profile.username,\r\n    profile_url: found.profile_url || `https://www.instagram.com/${profile.username}/`,\r\n    display_name: found.display_name ?? '',\r\n    display_name_source: found.display_name_source || 'unknown',\r\n    display_name_observed_at: found.display_name_observed_at ?? '',\r\n    bio: hasBiography ? biography : (found.bio ?? ''),\r\n    bio_source: hasBiography ? 'official_api' : (found.bio_source || 'unknown'),\r\n    bio_observed_at: hasBiography ? profile.observed_at : (found.bio_observed_at ?? ''),\r\n    status: found.status || 'new',\r\n    cohort: found.cohort ?? '',\r\n    source: found.source ?? 'manual',\r\n    notes: found.notes ?? '',\r\n    follower_count: finalFollowerCount,\r\n    follower_source: finalFollowerSource,\r\n    follower_observed_at: finalFollowerObservedAt,\r\n    following_count: finalFollowingCount,\r\n    following_source: finalFollowingSource,\r\n    following_observed_at: finalFollowingObservedAt,\r\n    post_count: profile.post_count !== null ? profile.post_count : (found.post_count ?? ''),\r\n    post_source: profile.post_count !== null ? 'official_api' : (found.post_source || 'unknown'),\r\n    post_observed_at: profile.post_count !== null ? profile.observed_at : (found.post_observed_at ?? ''),\r\n    account_type: found.account_type ?? '',\r\n    account_type_source: found.account_type_source || 'unknown',\r\n    account_type_observed_at: found.account_type_observed_at ?? '',\r\n    is_verified: found.is_verified ?? '',\r\n    verified_source: found.verified_source || 'unknown',\r\n    verified_observed_at: found.verified_observed_at ?? '',\r\n    follower_following_ratio: followerFollowingRatio,\r\n    ratio_source: ratioSource,\r\n    ratio_observed_at: ratioObservedAt,\r\n    metrics_source: found.metrics_source || 'unknown',\r\n    metrics_observed_at: found.metrics_observed_at ?? '',\r\n    created_at: found.created_at ?? profile.observed_at,\r\n    updated_at: profile.observed_at,\r\n    last_contacted_at: found.last_contacted_at ?? '',\r\n    last_replied_at: found.last_replied_at ?? '',\r\n    next_follow_up_at: found.next_follow_up_at ?? '',\r\n  },\r\n}];"
+      },
+      "id": "95ed8d1e-8067-46f2-a285-b99109a24a2c",
+      "name": "Merge Existing Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6677f363-94c4-45f3-8a89-2bb5fc134305",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "identity_conflict",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "8c7d1883-8c89-4867-a7a0-0d043a3a8f30",
+      "name": "Merged Identity Conflict?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1970,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "username": "={{ $json.username }}",
+            "profile_url": "={{ $json.profile_url }}",
+            "display_name": "={{ $json.display_name }}",
+            "bio": "={{ $json.bio }}",
+            "status": "={{ $json.status }}",
+            "cohort": "={{ $json.cohort }}",
+            "source": "={{ $json.source }}",
+            "notes": "={{ $json.notes }}",
+            "follower_count": "={{ $json.follower_count }}",
+            "following_count": "={{ $json.following_count }}",
+            "metrics_source": "={{ $json.metrics_source }}",
+            "metrics_observed_at": "={{ $json.metrics_observed_at }}",
+            "created_at": "={{ $json.created_at }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "last_contacted_at": "={{ $json.last_contacted_at }}",
+            "last_replied_at": "={{ $json.last_replied_at }}",
+            "next_follow_up_at": "={{ $json.next_follow_up_at }}",
+            "instagram_account_id": "={{ $json.instagram_account_id }}",
+            "post_count": "={{ $json.post_count }}",
+            "follower_source": "={{ $json.follower_source }}",
+            "follower_observed_at": "={{ $json.follower_observed_at }}",
+            "following_source": "={{ $json.following_source }}",
+            "following_observed_at": "={{ $json.following_observed_at }}",
+            "post_source": "={{ $json.post_source }}",
+            "post_observed_at": "={{ $json.post_observed_at }}",
+            "bio_source": "={{ $json.bio_source }}",
+            "bio_observed_at": "={{ $json.bio_observed_at }}",
+            "display_name_source": "={{ $json.display_name_source }}",
+            "display_name_observed_at": "={{ $json.display_name_observed_at }}",
+            "instagram_account_id_source": "={{ $json.instagram_account_id_source }}",
+            "instagram_account_id_observed_at": "={{ $json.instagram_account_id_observed_at }}",
+            "account_type": "={{ $json.account_type }}",
+            "account_type_source": "={{ $json.account_type_source }}",
+            "account_type_observed_at": "={{ $json.account_type_observed_at }}",
+            "is_verified": "={{ $json.is_verified }}",
+            "verified_source": "={{ $json.verified_source }}",
+            "verified_observed_at": "={{ $json.verified_observed_at }}",
+            "follower_following_ratio": "={{ $json.follower_following_ratio }}",
+            "ratio_source": "={{ $json.ratio_source }}",
+            "ratio_observed_at": "={{ $json.ratio_observed_at }}"
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "profile_url",
+              "displayName": "profile_url",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name",
+              "displayName": "display_name",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio",
+              "displayName": "bio",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cohort",
+              "displayName": "cohort",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_count",
+              "displayName": "follower_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_count",
+              "displayName": "following_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metrics_source",
+              "displayName": "metrics_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metrics_observed_at",
+              "displayName": "metrics_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_contacted_at",
+              "displayName": "last_contacted_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "last_replied_at",
+              "displayName": "last_replied_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "next_follow_up_at",
+              "displayName": "next_follow_up_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "instagram_account_id",
+              "displayName": "instagram_account_id",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_count",
+              "displayName": "post_count",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_source",
+              "displayName": "follower_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_observed_at",
+              "displayName": "follower_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_source",
+              "displayName": "following_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "following_observed_at",
+              "displayName": "following_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_source",
+              "displayName": "post_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "post_observed_at",
+              "displayName": "post_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio_source",
+              "displayName": "bio_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "bio_observed_at",
+              "displayName": "bio_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name_source",
+              "displayName": "display_name_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "display_name_observed_at",
+              "displayName": "display_name_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "instagram_account_id_source",
+              "displayName": "instagram_account_id_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "instagram_account_id_observed_at",
+              "displayName": "instagram_account_id_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type",
+              "displayName": "account_type",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type_source",
+              "displayName": "account_type_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "account_type_observed_at",
+              "displayName": "account_type_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "is_verified",
+              "displayName": "is_verified",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verified_source",
+              "displayName": "verified_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verified_observed_at",
+              "displayName": "verified_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "follower_following_ratio",
+              "displayName": "follower_following_ratio",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ratio_source",
+              "displayName": "ratio_source",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ratio_observed_at",
+              "displayName": "ratio_observed_at",
+              "required": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7186d8f-83a3-4fdc-8932-359a5579137e",
+      "name": "Upsert Enriched Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2190,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5e4df58a-c6f8-46de-9ae9-38f4cbc2f181",
+              "leftValue": "={{ $('Normalize Business Discovery').first().json.follower_count !== null || $('Normalize Business Discovery').first().json.post_count !== null }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "e0b3e25d-e8cd-4d93-b0a4-ffb587c45865",
+      "name": "Metrics Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2190,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// n8n Code node source: expand the supported observations for idempotent upsert.\nconst lead = $('Merge Existing Lead').first().json;\nconst profile = $('Normalize Business Discovery').first().json;\nconst rows = [];\nfor (const [metric_name, metric_value] of [['followers', profile.follower_count], ['posts', profile.post_count]]) {\n  if (metric_value === null) continue;\n  rows.push({\n    metric_observation_id: `${lead.lead_id}|${metric_name}|${profile.request_id}`,\n    lead_id: lead.lead_id,\n    username: lead.username,\n    observed_at: profile.observed_at,\n    metric_name,\n    metric_value,\n    source: 'official_api',\n    source_reference: `business_discovery:${lead.username}`,\n    verified_by: '',\n    created_at: profile.observed_at,\n  });\n}\nif (profile.follower_count !== null\n  && lead.follower_following_ratio !== '' && lead.follower_following_ratio != null\n  && lead.ratio_observed_at && lead.ratio_source === 'derived_from_latest_known_counts') {\n  rows.push({\n    metric_observation_id: `${lead.lead_id}|follower_following_ratio|${profile.request_id}`,\n    lead_id: lead.lead_id,\n    username: lead.username,\n    observed_at: lead.ratio_observed_at,\n    metric_name: 'follower_following_ratio',\n    metric_value: lead.follower_following_ratio,\n    source: lead.ratio_source,\n    source_reference: `derived_from:${lead.lead_id}`,\n    verified_by: '',\n    created_at: profile.observed_at,\n  });\n}\nreturn rows.map(json => ({ json }));"
+      },
+      "id": "d22d4d52-3e77-47dc-8788-7d3ec22a924d",
+      "name": "Build Metric Observations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2410,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "MetricHistory"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "metric_observation_id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "09be01ca-630d-41ad-a5c5-65db5f263740",
+      "name": "Upsert Metric History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2630,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,status:'updated',username:$('Normalize Business Discovery').first().json.username,lead_id:$('Merge Existing Lead').first().json.lead_id,followers:$('Normalize Business Discovery').first().json.follower_count,posts:$('Normalize Business Discovery').first().json.post_count,observed_at:$('Normalize Business Discovery').first().json.observed_at} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c758c8b1-3ae7-41ca-8e93-18495dcc8b87",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2850,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,status:'lead_not_found',username:$('Validate Request').first().json.username} }}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "id": "d8456e8b-30ad-49bf-b644-dad5aaf27ef8",
+      "name": "Respond Lead Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1090,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,status:'identity_conflict',reason:$json.reason,username:$json.username,request_id:$json.request_id} }}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "id": "28a50cf2-2618-4820-8c4d-08ac2c916117",
+      "name": "Respond Identity Conflict",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1310,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,status:$json.status,reason:$json.reason,username:$json.username,request_id:$json.request_id} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "182dd406-6a61-4bb5-a903-3e37419ee9b0",
+      "name": "Respond Unavailable",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1750,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Profile Enrichment Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Resolve Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Lead Identity Conflict?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Identity Conflict?": {
+      "main": [
+        [
+          {
+            "node": "Respond Identity Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lead Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Exists?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Business Discovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Lead Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Business Discovery": {
+      "main": [
+        [
+          {
+            "node": "Normalize Business Discovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Business Discovery": {
+      "main": [
+        [
+          {
+            "node": "Supported Data Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supported Data Available?": {
+      "main": [
+        [
+          {
+            "node": "Merge Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Merged Identity Conflict?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merged Identity Conflict?": {
+      "main": [
+        [
+          {
+            "node": "Respond Identity Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Enriched Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Enriched Lead": {
+      "main": [
+        [
+          {
+            "node": "Metrics Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metrics Available?": {
+      "main": [
+        [
+          {
+            "node": "Build Metric Observations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Metric Observations": {
+      "main": [
+        [
+          {
+            "node": "Upsert Metric History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Metric History": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "versionId": "1b35e99c-a60c-43c6-87fc-78bff4a0e689",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

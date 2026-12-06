@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const {usernameFromProfileUrl}=require('../extension/profile-url.js');
+const {isAllowedN8nEndpoint}=require('../extension/n8n-endpoint.js');
+assert.equal(usernameFromProfileUrl('https://www.instagram.com/Good.Name/?hl=en'),'Good.Name');
+assert.equal(usernameFromProfileUrl('https://instagram.com/name/'),'name');
+assert.equal(usernameFromProfileUrl('https://instagram.com:443/name/'),'name');
+assert.equal(usernameFromProfileUrl('http://instagram.com/name/'),null);
+assert.equal(usernameFromProfileUrl('ftp://instagram.com/name/'),null);
+assert.equal(usernameFromProfileUrl('https://instagram.com:8443/name/'),null);
+assert.equal(usernameFromProfileUrl('https://user:pass@instagram.com/name/'),null);
+for(const url of ['https://instagram.com/explore/','https://instagram.com/accounts/login/','https://evilinstagram.com/user/','https://example.com/user/','not a url']) assert.equal(usernameFromProfileUrl(url),null);
+assert.equal(usernameFromProfileUrl('https://instagram.com/'+('a'.repeat(31))),null);
+assert.equal(isAllowedN8nEndpoint('http://localhost:5678/webhook/outreach/leads-v2'),true);
+for(const url of ['http://127.0.0.1:5678/webhook/x','https://localhost:5678/webhook/x','http://localhost:5679/webhook/x','http://localhost:5678.evil.test/x','http://user@localhost:5678/x']) assert.equal(isAllowedN8nEndpoint(url),false);
+console.log('PASS 19 profile URL/endpoint assertions');

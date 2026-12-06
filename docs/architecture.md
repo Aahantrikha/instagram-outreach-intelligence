@@ -1,0 +1,11 @@
+# Architecture
+
+The Manifest V3 popup offers an explicit **Use current Instagram profile** action. It reads only the active tab URL and extracts a username from a single-segment Instagram profile path. The username remains editable. Display name, notes, and follower/following counts are entered or verified by the user. There is no content script, DOM scraping, cookie access, local storage read, or private API call. The extension posts to the local authenticated n8n lead webhook.
+
+Lead intake uses the n8n Webhook, Code, and Google Sheets nodes. The workflow looks up the normalized username, preserves stable lead ID, creation time, lifecycle values and existing values when an incoming field is blank, then upserts by username. Metric snapshots are separately upserted by a deterministic idempotency key.
+
+For authorized Meta messaging, a separate lightweight Node relay binds to loopback, handles Meta's GET verification challenge, validates HMAC-SHA256 on exact raw POST bytes, normalizes message events, escapes formula-leading message text, and forwards them to an authenticated loopback n8n webhook. The second workflow upserts message events by provider event ID. A narrowly scoped external HTTPS proxy is required for Meta callback access; the n8n editor remains local.
+
+Response classification and draft generation are deterministic suggestions; the current UI doesn't send messages. A human must approve and send from Meta's supported interface. Instagram message text is treated as untrusted input.
+
+Operational risks: the local Meta relay serializes webhook forwarding in one process with a bounded queue and returns 503 when full. A timeout, network failure, or non-2xx downstream result poisons the queue until an operator verifies n8n execution state and restarts the relay; this avoids releasing later contact mutations while an earlier execution may still be writing. This does not cover multiple relay processes, manual/direct n8n executions, or extension lead intake. Google Sheets lookup/update is not atomic under concurrent edits; use a single relay and verify a suitable n8n production concurrency policy on the target instance. Runtime retries and Google integration remain credential dependent.
