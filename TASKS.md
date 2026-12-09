@@ -75,3 +75,5 @@
 ## Release boundary
 
 Do not activate production workflows, change live Sheets/business data, expose n8n, or send messages. Any live deployment requires final client approval. No mandatory paid service may be introduced.
+
+- [ ] Connect the Google Drive/Sheets app connector to run direct disposable-spreadsheet writes and formula verification; connector is currently not installed or connected.
