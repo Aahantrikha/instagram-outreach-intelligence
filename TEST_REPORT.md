@@ -122,3 +122,5 @@
 - PASS — Git Bash `tests/ops-safety.sh` and shell syntax checks: 6 assertions.
 - PASS — `node --test tests/*.test.cjs` with Chrome for Testing explicitly configured: 68/68, 0 failures, 0 skips.
 - NOTE — The netstat no-row recognition depends on English Windows headers. On localized hosts, preflight safely rejects unrecognized no-listener output rather than assuming the port is free.
+
+- INCOMPLETE — Repeated the toolbar acceptance attempt in a fresh CFT 158.0.8127.107 profile with the repo's loopback-only synthetic mock. Windows Computer Use listed the isolated Chrome window, but both `get_window` and a refreshed `list_windows` handle failed with `window id ... no longer belongs to Chrome`. No UI action or lead submission occurred. Stopped all processes whose command lines contained the exact task profile and stopped the exact mock PID; the task-scoped profile is retained. This is an automation/window-handle limitation, not evidence of extension failure.

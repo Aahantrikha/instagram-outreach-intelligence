@@ -85,3 +85,5 @@ Do not activate production workflows, change live Sheets/business data, expose n
 - [x] Independent architecture re-review found no P1/P2; focused PowerShell suite passes 15 assertions and actual host inspection reports no listener on port 5678. Git Bash safety suite passes 6 assertions; current Chrome-enabled Node suite passes 68/68 with zero skips.
 - [x] Extension install docs now tell operators to pin Outreach Lead Logger from Chrome's puzzle-piece Extensions menu; independent Client Representative review approved the instructions. Physical toolbar use remains unverified.
 - [ ] Remaining gates are live n8n-to-Sheets integration, authorized Meta callback/account, selected target runtime, native macOS and actual 8 GB hardware, physical toolbar interaction, and human client acceptance. No business workflow was activated.
+
+- [ ] Physical Chrome toolbar click was attempted again on 2026-12-09 using isolated CFT 158.0.8127.107 + loopback mock. Windows Computer Use window-handle capture again failed before interaction; no submission occurred. The exact process tree and mock were stopped, profile retained; automated popup E2E remains green.
