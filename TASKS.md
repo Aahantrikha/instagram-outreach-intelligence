@@ -78,3 +78,10 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 - [x] Verify Google Sheets account access in the existing signed-in browser session; create a new disposable spreadsheet and visibly write one synthetic header/lead row. This validates only the UI and Google storage, not the n8n connector or workflow.
 - [ ] Connect the Google Drive/Sheets app connector or provide an authorized n8n Google credential so the workflow can write directly to a disposable spreadsheet and formulas can be verified. Current check found no available workspace connector connection/request, the connector is available but not installed, and no local n8n process/listener is running on the documented test ports.
+
+## Verified continuation — 2026-12-09, Windows listener preflight and extension discoverability
+
+- [x] Replaced the blocking Windows listener inspection with a bounded 3-second `netstat` subprocess and strict fail-closed parsing. It recognizes exact-port IPv4/IPv6 listeners and known TCP states; empty/unrecognized output, command errors and timeout cannot be mistaken for a free port. Timeout regression confirms the child process is terminated.
+- [x] Independent architecture re-review found no P1/P2; focused PowerShell suite passes 15 assertions and actual host inspection reports no listener on port 5678. Git Bash safety suite passes 6 assertions; current Chrome-enabled Node suite passes 68/68 with zero skips.
+- [x] Extension install docs now tell operators to pin Outreach Lead Logger from Chrome's puzzle-piece Extensions menu; independent Client Representative review approved the instructions. Physical toolbar use remains unverified.
+- [ ] Remaining gates are live n8n-to-Sheets integration, authorized Meta callback/account, selected target runtime, native macOS and actual 8 GB hardware, physical toolbar interaction, and human client acceptance. No business workflow was activated.

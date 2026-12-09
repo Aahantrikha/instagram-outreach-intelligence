@@ -37,6 +37,7 @@ Import these exports while keeping them inactive:
 ## 4. Install and verify the Chrome extension
 
 - [ ] In Chrome, open `chrome://extensions`, turn on Developer mode, and load the unpacked `extension/` directory.
+- [ ] Open Chrome's **Extensions** menu and pin **Outreach Lead Logger** to the toolbar so the one-click popup is discoverable.
 - [ ] Configure the local Lead Intake webhook and the matching Header Auth token in the extension settings.
 - [ ] Open the popup from Chrome's toolbar and verify the current profile URL is user-confirmed; manually correct profile fields and counts where legitimate API values are unavailable.
 - [ ] In the disposable spreadsheet, verify create/update response, duplicate-click behavior, retry preservation, cohort, initial draft, metric provenance, and no automatic send.

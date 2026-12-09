@@ -3,19 +3,11 @@ param(
     [string[]]$AddressFixture
 )
 $ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSScriptRoot "windows-listener.psm1") -ErrorAction Stop
 if ($PSBoundParameters.ContainsKey("AddressFixture")) {
     $addresses = @($AddressFixture)
 } else {
-    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
-        throw "Cannot inspect TCP listeners; refusing to assume n8n is loopback-only."
-    }
-    try {
-        $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
-    } catch {
-        if ($_.Exception.Message -match "No matching MSFT_NetTCPConnection objects found") { Write-Output "none"; exit 0 }
-        throw "Could not inspect TCP listeners on port $Port; refusing to assume n8n is loopback-only. $($_.Exception.Message)"
-    }
-    $addresses = @($listeners | Select-Object -ExpandProperty LocalAddress -Unique)
+    $addresses = @(Get-NetstatTcpListenerAddresses -Port $Port)
 }
 $addresses = @($addresses | Where-Object { $_ })
 if ($addresses.Count -eq 0) { Write-Output "none"; exit 0 }

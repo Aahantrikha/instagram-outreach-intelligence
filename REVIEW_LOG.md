@@ -115,3 +115,9 @@ No live business account or customer spreadsheet was used, all product workflows
 ## Project Lead handover update — 2026-12-07
 
 The reviewer made its no-commit finding before source-control handover. The complete 122-file product snapshot and evidence was committed locally on `codex/instagram-outreach-crm` at `cb87439017e886cd68eac939b8eae6eb7490894a`; the tree was clean, the upstream sibling n8n checkout is unchanged, and no remote or publication was configured. This closes the version-control gate. Five categories of external release evidence remain: authorized Sheets writes/formulas; target n8n version/restore/retention/concurrency; Meta permissions and signed delivery; toolbar/macOS/8 GB hardware; and human client approval. The conditional deployment rejection still stands.
+
+## 2026-12-09 — Windows listener bounded inspection and toolbar documentation
+
+- DevOps implementation: Windows listener check now invokes `netstat -ano -p tcp` through a bounded process helper (3 seconds by default), drains output streams asynchronously, kills and waits for timed-out processes, parses IPv4 and bracketed IPv6 endpoints, and fails closed on missing/failed commands or empty/unrecognized output. Empty TCP results are accepted only for a recognized English `netstat` header; localized-header behavior is documented as a limitation.
+- Independent architecture reviewer reran `tests/ops-safety.test.ps1`: 15 assertions pass; the actual listener provider ran and reported zero port-5678 listeners. Empty/unrecognized output rejects, recognized header-only output accepts, and timeout child process termination is verified. No new P1/P2 found.
+- Extension pinning steps were added to operations and deployment checklist. Independent Client Representative reviewed the revised docs and approved their accuracy; physical toolbar operation remains pending.
