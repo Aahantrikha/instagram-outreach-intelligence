@@ -2,10 +2,13 @@
 
 ## Latest root verification — 2026-12-09
 
+- PASS — After a test-harness invocation accidentally pointed `CHROME_FOR_TESTING_PATH` at branded Chrome (which ignores the unpacked-extension launch flags), reran against the retained Chrome for Testing 158.0.8127.107 binary: 68/68, 0 failures, 0 skipped. The exact CFT popup-to-loopback mock E2E passed. The misconfigured invocation had 67 passes and one E2E setup timeout; it was not a product regression.
+- PASS — Current Windows operations suite: 15 assertions. Current Git Bash syntax/safety suite: 6 assertions.
+
 ## Refreshed regression — 2026-12-09
 
 - PASS — Re-ran the full suite with `CHROME_FOR_TESTING_PATH` set to Chrome for Testing 158.0.8127.107: `node --test tests/*.test.cjs`, 68/68 passed, 0 failures, 0 skipped. The isolated browser E2E opened the unpacked extension, submitted a synthetic lead to the loopback mock, and verified the saved response. This remains popup-document E2E rather than physical Chrome toolbar activation.
-- PASS — Latest operations rerun: Windows PowerShell `tests/ops-safety.test.ps1` passed 9 assertions; Git Bash syntax checks and `tests/ops-safety.sh` passed 6 assertions.
+- HISTORICAL — The earlier operations rerun on this date passed Windows PowerShell `tests/ops-safety.test.ps1` with 9 assertions; subsequent bounded-listener coverage raises the current count to 15.
 - PASS — Independently inspected current Meta workflow hash `ED7387FB89A95179FDC78A3BA6234B1FE76542DC1B07878F36A50A4CC89EEFB2` and the retained exact-hash native n8n 3.4.4 run artifact at `%TEMP%\n8n-3.4.4-source-smoke\.fixtures\c7-profile-error-20261207\meta-ed7387\runtime-suite-result.json`: 12/12 synthetic executions succeeded, each returned exactly once, all workflows inactive, zero credentials, all external nodes pinned, and external effects fixture-blocked. Both mixed same-contact opt-out event orders recorded `suppressed_no_contact`, cancelled pending drafts, and performed no draft upsert. This closes the C5 status mismatch previously observed on pre-fix SHA `9EDE40E5...`; pre-fix evidence remains historical.
 - PASS WITH LIMIT — Existing signed-in Edge session opened Google Sheets; created a new disposable spreadsheet and visibly entered synthetic headers plus one row (`TEST-CRM-001`, `fixture_brand`, followers `1250`, following `340`). The sheet URL observed in the browser was `https://docs.google.com/spreadsheets/d/1HqL0lLqaNy9uQioQdW08TuY-PdLLOONDM4YYApwBMOk/edit`. This verifies interactive Google Sheets access and storage for synthetic data only. It does not verify n8n-to-Sheets credentials/nodes, CRM schema initialization, formula recalculation, or workflow writes; no CRM workflow ran and no business sheet was opened or changed.
 

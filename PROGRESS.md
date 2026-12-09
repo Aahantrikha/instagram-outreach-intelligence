@@ -2,7 +2,7 @@
 
 ## Latest continuation — 2026-12-09
 
-Re-read the acceptance/task/review records and refreshed the full local regression against the current committed checkout. With `CHROME_FOR_TESTING_PATH` set correctly, all 68 Node tests passed with the real Chrome for Testing popup-to-loopback mock test enabled; Windows operations passed 9 assertions and Git Bash operations passed 6. A first attempt used the wrong environment-variable name and skipped the browser case; the corrected run passed with zero skips. The underlying code did not change. Remaining requirements still depend on live account credentials, target runtime details, physical hardware and human approval; see `TASKS.md` and `REVIEW_LOG.md`.
+Re-read the acceptance/task/review records and refreshed the full local regression against the committed checkout. Chrome for Testing 158.0.8127.107 passed 68/68 Node tests, zero skips; Windows operations pass 15 assertions and Git Bash operations pass 6. One invocation mistakenly pointed the E2E at branded Chrome and failed its extension-load setup; rerunning with the retained official CFT binary passed. Remaining requirements still depend on live account credentials, target runtime details, physical hardware and human approval; see `TASKS.md` and `REVIEW_LOG.md`.
 
 Tried the physical toolbar check in a fresh task-scoped Chrome for Testing profile. The computer-use helper returned one Chrome window but rejected state capture twice as belonging to Chrome; refreshing the window list once did not resolve it. Stopped the exact launched CFT process without clicking or submitting. The isolated temp profile remains because recursive cleanup is not attempted; the toolbar gap remains open.
 
