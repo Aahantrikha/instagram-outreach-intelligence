@@ -87,3 +87,7 @@ Do not activate production workflows, change live Sheets/business data, expose n
 - [ ] Remaining gates are live n8n-to-Sheets integration, authorized Meta callback/account, selected target runtime, native macOS and actual 8 GB hardware, physical toolbar interaction, and human client acceptance. No business workflow was activated.
 
 - [ ] Physical Chrome toolbar click was attempted again on 2026-12-09 using isolated CFT 158.0.8127.107 + loopback mock. Windows Computer Use window-handle capture again failed before interaction; no submission occurred. The exact process tree and mock were stopped, profile retained; automated popup E2E remains green.
+
+## Active goal status
+
+**Blocked on external prerequisites; not complete.** No host-unblocked implementation, review, integration fixture, or documentation task remains in this checkout. Pending items requiring external access/hardware are the direct n8n-to-Google-Sheets acceptance run, authorized Meta delivery, target-runtime/credential review, a Mac and real 8 GB hardware, physical toolbar interaction, and human client acceptance. If any prerequisite becomes available, resume the specific checklist item and keep the goal active until all acceptance evidence passes.
