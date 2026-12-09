@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-09
+
+Re-read the acceptance/task/review records and refreshed the full local regression against the current committed checkout. With `CHROME_FOR_TESTING_PATH` set correctly, all 68 Node tests passed with the real Chrome for Testing popup-to-loopback mock test enabled; Windows operations passed 9 assertions and Git Bash operations passed 6. A first attempt used the wrong environment-variable name and skipped the browser case; the corrected run passed with zero skips. The underlying code did not change. Remaining requirements still depend on live account credentials, target runtime details, physical hardware and human approval; see `TASKS.md` and `REVIEW_LOG.md`.
+
 ## Latest continuation — 2026-12-07, operations/security and integration audit
 
 - The product tree is now an independent local Git repository on `codex/instagram-outreach-crm`, with no remote configured. The sibling `../n8n` clone is unchanged at GitHub `n8n@2.50.7`; native n8n 3.4.4 fixtures use pinned upstream commit `a527b5e260da5c73392d90a6225169b4343ffabc`.

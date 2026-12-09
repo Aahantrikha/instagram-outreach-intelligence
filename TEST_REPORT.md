@@ -2,6 +2,12 @@
 
 ## Latest root verification — 2026-12-07
 
+## Refreshed regression — 2026-12-09
+
+- PASS — Re-ran `node --test tests/*.test.cjs` with `CHROME_FOR_TESTING_PATH` set to the isolated Chrome for Testing 158.0.8127.107 binary: 68/68, 0 failures, 0 skips. The first invocation used the wrong environment-variable name and skipped the browser case; the corrected invocation ran the real CFT popup-to-loopback mock E2E and passed.
+- PASS — `pwsh -NoProfile -File tests/ops-safety.test.ps1`: 9 assertions. Git Bash syntax checks for the start, backup, listener and ops scripts plus `tests/ops-safety.sh`: 6 assertions.
+- LIMIT — These refreshed local tests do not close authorized Google Sheets/Meta, target n8n/concurrency, toolbar, macOS/8 GB hardware, or human approval gates. No live business data was used.
+
 - PASS — Full Node regression with Chrome for Testing explicitly enabled: `node --test tests/*.test.cjs`; 68/68, 0 failures, 0 skips. Includes actual Chrome 158.0.8127.107 popup-to-loopback mock E2E, C1/C3/C4/C5/C7 regressions, Profile duplicate-row conflict logic, and workflow/export contracts.
 - PASS — Screenshot E2E: `node --test tests/chrome-e2e.test.cjs` with `OUTREACH_E2E_SCREENSHOT_PATH=docs/screenshots/extension-popup.png`; 1/1, 0 failures/skips. Screenshot was visually inspected; all shown values are synthetic and captured before submission.
 - PASS — Latest Windows operations after protected-destination attestation changes: `pwsh -NoProfile -File tests/ops-safety.test.ps1`; 9 assertions. Git Bash syntax checks and `tests/ops-safety.sh`; 6 assertions. Both suites verify missing attestation is rejected and same/nested-path safety checks still run.
