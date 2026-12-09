@@ -77,4 +77,4 @@
 Do not activate production workflows, change live Sheets/business data, expose n8n, or send messages. Any live deployment requires final client approval. No mandatory paid service may be introduced.
 
 - [x] Verify Google Sheets account access in the existing signed-in browser session; create a new disposable spreadsheet and visibly write one synthetic header/lead row. This validates only the UI and Google storage, not the n8n connector or workflow.
-- [ ] Connect the Google Drive/Sheets app connector or provide an authorized n8n Google credential so the workflow can write directly to a disposable spreadsheet and formulas can be verified. The connector is available but not installed/connected in this session.
+- [ ] Connect the Google Drive/Sheets app connector or provide an authorized n8n Google credential so the workflow can write directly to a disposable spreadsheet and formulas can be verified. Current check found no available workspace connector connection/request, the connector is available but not installed, and no local n8n process/listener is running on the documented test ports.

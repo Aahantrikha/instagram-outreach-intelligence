@@ -1,6 +1,6 @@
 # Test report
 
-## Latest root verification — 2026-12-07
+## Latest root verification — 2026-12-09
 
 ## Refreshed regression — 2026-12-09
 
@@ -27,7 +27,7 @@
 - LIMIT — No authorized Google Sheets writes/formula recalculation, Meta account delivery, client target-runtime test, native macOS install/restore, or real 8 GB hardware benchmark. The Chrome toolbar icon itself is unverified; the automated test opens `popup.html` directly. Production concurrency was not established; the local recorder did not receive the diagnostic request, and its audit is retained as unverified.
 - PASS — Final independent Client Representative review checked C1–C10 against current artifacts and exact-hash n8n evidence. It found no unresolved P1/P2 source defect in the scoped final review and issued a **conditional rejection for business deployment** pending external, hardware, toolbar, target-runtime/concurrency and human-approval gates listed in `REVIEW_LOG.md`. Its Windows and Git Bash reruns passed 9 and 6 assertions. Product sources and evidence were committed locally afterward as `cb87439017e886cd68eac939b8eae6eb7490894a`. This internal review is not the human client's approval.
 
-## Latest continuation tests and integration findings — 2026-12-07
+## Historical continuation tests and integration findings — 2026-12-07
 
 - PASS — Cross-platform operations rerun: `pwsh -NoProfile -File tests/ops-safety.test.ps1` passes 8 Windows assertions; Git Bash syntax checks for `scripts/start-n8n.sh`, `scripts/backup-n8n.sh`, `scripts/assert-loopback-listener.sh`, and `tests/ops-safety.sh` pass, then `tests/ops-safety.sh` passes 5 assertions. Native macOS behavior is still unverified.
 - PASS — Root C1/lead source reruns: `node --test tests/profile-enrichment.test.cjs tests/reporting.test.cjs tests/reporting-setup.test.cjs tests/workflow-safety-settings.test.cjs` (9/9), followed by `node --test tests/lead-draft-workflow.test.cjs tests/normalizer.test.cjs tests/store.test.cjs` (6/6). Covers the corrected legacy-unknown ratio fixtures, official/manual provenance, zero denominator, stable lead/draft retry, schema and local reporting.
@@ -90,7 +90,7 @@
 - No execution of the CRM workflows against the intended target n8n or credentialed Google Sheets row writes/formula evaluation/concurrency behavior.
 - No Meta account authorization, public HTTPS callback, Advanced Access review, or live test event.
 - No native macOS runtime check or 8 GB hardware benchmark. A Windows disposable n8n 3.4.4 source-build user-folder restore rehearsal is now complete; the client's target runtime and data folder remain unverified.
-- No independent final release review or Client Representative acceptance. No live business data was changed.
+- Independent internal Client Representative review is complete and conditionally rejected business deployment pending the gates above; this is not human client approval. No live business data was changed.
 
 ## Resource and runtime notes
 
@@ -110,4 +110,4 @@
 - PASS — Latest cross-platform fixtures: Windows PowerShell `tests/ops-safety.test.ps1` passes 8 assertions; Git Bash `-n` syntax checks pass for start/backup/listener/ops scripts and `tests/ops-safety.sh` passes 5 assertions.
 - INCOMPLETE — Physical Chrome toolbar interaction attempt: an isolated Chrome for Testing 158.0.8127.107 window loaded the unpacked extension with a task-scoped profile and a loopback synthetic mock. The Windows Computer Use helper listed the window but twice rejected state capture with `window id ... no longer belongs to Chrome`; no UI controls were clicked and no lead was submitted. The isolated browser and mock processes were stopped. Existing direct-popup CFT E2E remains 1/1; toolbar activation is still unverified.
 - HISTORICAL PRE-FIX P2 — Independent native n8n 3.4.4 run of frozen Meta SHA `9EDE40E50FBDE940F1260FB95ED36495D768B7B306D48867C91436E4BDC0E65F` completed 7/7 synthetic executions but found a mixed opt-out outcome mismatch. The finding was fixed in ED7387; the corrected hash passed 12/12 native requests and independent re-review as recorded above. The 9EDE snapshot is preserved as pre-fix evidence.
-- PASS WITH P2 — Independent n8n 3.4.4 Meta run on frozen export SHA `9EDE40E50FBDE940F1260FB95ED36495D768B7B306D48867C91436E4BDC0E65F`: 7/7 fixture workflows returned success with one response each; 1-/2-event cardinality and all context arrays paired correctly; strict timestamps, one-question policy, retry, suppression and exact-link date behavior passed. All 18 external nodes were pinned, fixture writes blocked, 0 credentials, 8 workflows inactive. Independent DB audit: 28 successful manual executions, `execution_data.data` was `[]` in every row, zero synthetic markers in data/workflowData, scoped DB retained; after shutdown PID 22980 exited, ports 18798/5678/5679 refused, and default `.n8n` remained absent. P2: positive event suppressed by same-contact opt-out had `processing_status=no_contact` but OutreachHistory outcome `no_followup_required`. Evidence under `%TEMP%\\n8n-3.4.4-source-smoke\\.fixtures\\meta-message-9ede-20261207\\`. Fix and corrected-export rerun pending.
+- HISTORICAL PRE-FIX P2 — Independent n8n 3.4.4 Meta run on frozen export SHA `9EDE40E50FBDE940F1260FB95ED36495D768B7B306D48867C91436E4BDC0E65F`: 7/7 fixture workflows returned success with one response each; 1-/2-event cardinality and all context arrays paired correctly; strict timestamps, one-question policy, retry, suppression and exact-link date behavior passed. All 18 external nodes were pinned, fixture writes blocked, 0 credentials, 8 workflows inactive. Independent DB audit: 28 successful manual executions, `execution_data.data` was `[]` in every row, zero synthetic markers in data/workflowData, scoped DB retained; after shutdown PID 22980 exited, ports 18798/5678/5679 refused, and default `.n8n` remained absent. P2: positive event suppressed by same-contact opt-out had `processing_status=no_contact` but OutreachHistory outcome `no_followup_required`. Evidence under `%TEMP%\\n8n-3.4.4-source-smoke\\.fixtures\\meta-message-9ede-20261207\\`. Corrected export ED7387 passed 12/12 later native runs and closed this P2; see the latest regression entry.
