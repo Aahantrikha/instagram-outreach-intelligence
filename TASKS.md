@@ -69,7 +69,7 @@
 - [ ] Run direct lead/message writes and the reporting initializer in an authorized disposable Google spreadsheet; inspect resulting rows and initializer-generated live formulas. Representative source-equivalent formulas have been evaluated manually, but no n8n write or initializer execution has occurred in the signed-in Sheet.
 - [ ] Meta app/account authorization, documented permissions/access level, HTTPS callback and authorized event delivery.
 - [ ] Native macOS runtime/install checks and a real 8 GB performance profile; hardware is unavailable in this environment.
-- [ ] Confirm the actual target n8n runtime/channel, target-runtime restore, retention policy and concurrency behavior; no target instance or credentials are configured here.
+- [ ] Confirm the actual target n8n runtime/channel, target-runtime restore, retention policy and concurrency behavior; no target instance or credentials are configured here. Verify one dedicated CRM n8n instance is the sole Sheets writer, its production limit is 1, and two simultaneous synthetic production webhook submissions for one new canonical username produce exactly one stable lead row. Manual/CLI/second-instance writes bypass this serialization and must not run concurrently.
 - [ ] Verify Chrome toolbar activation on the user's installed Chrome profile; prior computer-use binding failed, so toolbar action is not verified.
 - [ ] Obtain actual human Client Representative acceptance against the completed evidence. The internal independent reviewer conditionally rejected business deployment pending the remaining external gates documented in `REVIEW_LOG.md`; no live account is authorized.
 
@@ -95,6 +95,8 @@ Do not activate production workflows, change live Sheets/business data, expose n
 - [x] Fixed handoff test command referencing absent `scripts/ops-common.sh`; independently identified during Mac handoff review. Remaining `bash -n` targets all exist.
 - [x] Re-ran current Node suite with Chrome for Testing 158.0.8127.107: 68/68 passed, zero failures/skips; CFT popup-to-loopback mock E2E executed. Windows PowerShell operations suite: 15 assertions passed. Git Bash safety suite: 6 assertions passed; shell syntax checks passed.
 - [ ] Live n8n-to-Sheets and Meta gates, target n8n/credential/retention/concurrency review, native macOS and 8 GB device checks, physical toolbar interaction, and human client acceptance remain open. Do not mark the goal complete.
+
+- [x] Independent architecture and n8n reviews confirmed sequential retries are idempotent but Sheets lookup-then-upsert is not transactional under concurrent writers. The existing Windows/macOS launchers set production concurrency to 1; do not claim multi-writer safety. The deployment checklist now requires one authoritative writer plus an exact-target concurrent synthetic webhook acceptance case.
 
 ## Active goal status
 
