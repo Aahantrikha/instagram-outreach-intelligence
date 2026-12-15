@@ -28,7 +28,7 @@ For multi-agent work, give each implementation task one clear owner and use a di
 - This directory is the standalone product Git repository. Run Git commands from this directory or pass it explicitly with `git -C`; never run `git status` from an ancestor, because the user's profile has a separate repository containing unrelated personal files.
 - The sibling `../n8n` directory is the upstream `n8n-io/n8n` GitHub checkout used for source/schema references. Do not commit product changes there.
 - Use isolated branches/worktrees for independent agent implementation where the host supports it. When agents must share this product tree, assign non-overlapping file ownership and coordinate before editing shared status files.
-- No product Git remote is configured. Do not push or publish without a client-selected destination and final approval.
+- The client-selected product remote is the private GitHub repository `Aahantrikha/instagram-outreach-intelligence`; its active default branch is `codex/instagram-outreach-crm`. Push only when the client has requested the upload or update. Never make the repository public or publish a live deployment without explicit approval.
 
 ## Disposable n8n runtime tests
 
