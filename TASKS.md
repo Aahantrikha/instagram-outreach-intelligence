@@ -3,6 +3,7 @@
 ## Verified
 
 - [x] Persistent requirements, architecture, security, review, plan, progress, and test records.
+- [x] Publish the complete project checkout and MacBook continuation guide to the private GitHub repository `Aahantrikha/instagram-outreach-intelligence` on branch `codex/instagram-outreach-crm`; confirm the remote branch and default branch match the local HEAD.
 - [x] MV3 current-profile URL capture, user-confirmed save, manual correction/counts, validation, local-only endpoint, and session-scoped webhook token.
 - [x] “Use current profile” click-handler tests verify normalized fill, review status, invalid URL rejection, and no submission while filling.
 - [x] Popup text validation matches workflow limits (display name 120, notes 2,000); independent security review approved.
