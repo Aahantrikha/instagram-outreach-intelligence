@@ -42,7 +42,7 @@ From the repository root:
 ```sh
 node --test tests/*.test.cjs
 sh tests/ops-safety.sh
-bash -n scripts/start-n8n.sh scripts/backup-n8n.sh scripts/assert-loopback-listener.sh scripts/ops-common.sh
+bash -n scripts/start-n8n.sh scripts/backup-n8n.sh scripts/assert-loopback-listener.sh
 ```
 
 The Chrome popup-to-mock test may skip if Chrome for Testing is unavailable; record that clearly. Use `TEST_REPORT.md` to capture actual results. The repo's Windows operations suite is PowerShell-specific and is not a substitute for native Mac testing.

@@ -18,3 +18,7 @@
 - Native macOS and 8 GB measurements require corresponding hardware/VM; current Windows host evidence cannot substitute.
 - Target n8n runtime must confirm post-run execution-data deletion and exact retention behavior before activation. Do not claim zero persistence: n8n 3.4.4 commits input at start; editor/manual runs can retain payload despite `saveManualExecutions:false`. Use synthetic data for manual runs and test production-trigger cleanup on an isolated CRM instance. A global retention change on a shared instance requires operator review.
 - Final client acceptance requires actual implementation evidence; missing external gates must be clearly itemized and are not silently waived.
+
+## Continuation status — 2026-12-15
+
+The private MacBook handoff is published and verified at `4fb09f7` on `codex/instagram-outreach-crm`; local Chrome-enabled Node and Windows/Git Bash operations regressions were rerun successfully. The next milestone remains direct authorized n8n-to-Sheets integration, followed by remaining Meta, target-runtime, Mac/8 GB, toolbar, and human acceptance gates. Current host has no configured target n8n/Google connector, authorized Meta account, Mac, or 8 GB device, so those checks are not claimed complete.

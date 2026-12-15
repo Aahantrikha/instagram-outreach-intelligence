@@ -129,3 +129,8 @@ The reviewer made its no-commit finding before source-control handover. The comp
 - Extension pinning steps were added to operations and deployment checklist. Independent Client Representative reviewed the revised docs and approved their accuracy; physical toolbar operation remains pending.
 
 - **Physical toolbar re-attempt (2026-12-09).** The Project Lead launched the retained official CFT build with a fresh isolated profile and synthetic loopback mock. The Windows Computer Use helper listed the exact CFT window but rejected both initial and refreshed window handles before interaction. No lead was submitted. Only the exact task-scoped browser process tree and mock were stopped. This is not product acceptance evidence; physical toolbar activation remains open.
+# Continuation review — 2026-12-15
+
+- Independent Client Representative/QA review found a broken Mac handoff shell command: it referenced absent `scripts/ops-common.sh`. The command was corrected; all remaining script paths were checked in the checkout. Reviewer also confirmed that Sheets, Meta, target-runtime, Mac/8 GB, toolbar and human-acceptance gates remain external/open.
+- Independent handoff reviewer confirmed the Mac guide covers branch checkout, prerequisites, project records, tests, extension loading, local secrets and explicit acceptance gaps. It identified stale source-control statements in older records; these were reconciled with the currently selected private GitHub repository while preserving the original historical checkpoint as historical.
+- Root verified GitHub privacy/default branch/head with `gh repo view` and `git ls-remote`; local status is clean after the last pushed commit. The reviewer reports did not constitute deployment or client approval.

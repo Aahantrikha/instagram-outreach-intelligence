@@ -132,3 +132,10 @@
 - NOTE — The netstat no-row recognition depends on English Windows headers. On localized hosts, preflight safely rejects unrecognized no-listener output rather than assuming the port is free.
 
 - INCOMPLETE — Repeated the toolbar acceptance attempt in a fresh CFT 158.0.8127.107 profile with the repo's loopback-only synthetic mock. Windows Computer Use listed the isolated Chrome window, but both `get_window` and a refreshed `list_windows` handle failed with `window id ... no longer belongs to Chrome`. No UI action or lead submission occurred. Stopped all processes whose command lines contained the exact task profile and stopped the exact mock PID; the task-scoped profile is retained. This is an automation/window-handle limitation, not evidence of extension failure.
+# Continuation rerun — 2026-12-15
+
+- PASS — `CHROME_FOR_TESTING_PATH` set to isolated Chrome for Testing 158.0.8127.107; `node --test tests/*.test.cjs`: 68 tests passed, 0 failed, 0 skipped. The unpacked extension popup sent a synthetic lead to the loopback mock and verified the saved response. This does not verify clicking the physical Chrome toolbar icon.
+- PASS — `pwsh -NoProfile -File tests/ops-safety.test.ps1`: 15 assertions.
+- PASS — Git Bash `tests/ops-safety.sh`: 6 assertions; `bash -n scripts/start-n8n.sh scripts/backup-n8n.sh scripts/assert-loopback-listener.sh`: passed.
+- INCOMPLETE — First unconfigured Node invocation ran 67 tests and skipped the CFT browser case because `CHROME_FOR_TESTING_PATH` was not set. It was followed by the complete Chrome-enabled run above. First shell attempt used `bash` from PowerShell where it was not on PATH; reran successfully using `C:\Program Files\Git\bin\bash.exe`.
+- NOT VERIFIED — Direct Google Sheets writes/initializer, live Meta delivery, target runtime, native macOS, 8 GB hardware, physical toolbar activation, and human client acceptance.
