@@ -189,18 +189,25 @@ function assertSafeDashboard_(sheet) {
 function weeklyFormulaRows_(rows) {
   return Array.from({length: rows}, (_, index) => {
     const r = index + 2;
-    const sentIdsThisWeek = `FILTER(OutreachHistory!A$2:A,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<A${r}+7)`;
+    const sentIdsThisWeek = `FILTER(OutreachHistory!A$2:A,OutreachHistory!A$2:A<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<A${r}+7)`;
     const replyConditions = `MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<A${r}+7,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!AC$2:AC,${sentIdsThisWeek},0))`;
     const responseConditions = `MessageEvents!A$2:A<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<A${r}+7,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MessageEvents!AE$2:AE),MessageEvents!AE$2:AE>=0,REGEXMATCH(MessageEvents!AF$2:AF,"^(official_reply_to_mid|manual_user_verified)$")`;
+    const newLeadConditions = `Leads!A$2:A<>"",Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7`;
+    const sentConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<A${r}+7`;
+    const inboundConditions = `MessageEvents!A$2:A<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<A${r}+7`;
+    const qualifiedConditions = `Leads!A$2:A<>"",Leads!F$2:F="qualified",Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7`;
+    const convertedConditions = `Leads!A$2:A<>"",Leads!F$2:F="converted",Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7`;
+    const draftsConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<A${r}+7`;
+    const sentDraftConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<A${r}+7`;
     return [
-      `=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7)),0)`,
-      `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<A${r}+7)),0)`,
-      `=IFERROR(COUNTUNIQUE(FILTER(MessageEvents!A$2:A,MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<A${r}+7)),0)`,
-      `=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!F$2:F="qualified",Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7)),0)`,
-      `=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!F$2:F="converted",Leads!N$2:N>=A${r},Leads!N$2:N<A${r}+7)),0)`,
+      uniqueCountFormula_('Leads!A$2:A', newLeadConditions),
+      uniqueCountFormula_('OutreachHistory!A$2:A', sentConditions),
+      uniqueCountFormula_('MessageEvents!A$2:A', inboundConditions),
+      uniqueCountFormula_('Leads!A$2:A', qualifiedConditions),
+      uniqueCountFormula_('Leads!A$2:A', convertedConditions),
       `=IFERROR(${uniqueCountExpression_('MessageEvents!AC$2:AC', replyConditions)}/C${r},)`, `=IFERROR(F${r}/E${r},)`, '=NOW()',
-      `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<A${r}+7)),0)`,
-      `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<A${r}+7)),0)`,
+      uniqueCountFormula_('OutreachHistory!A$2:A', draftsConditions),
+      uniqueCountFormula_('OutreachHistory!A$2:A', sentDraftConditions),
       `=IFERROR(K${r}/J${r},)`,
       uniqueCountFormula_('MessageEvents!A$2:A', responseConditions),
       uniqueResponseAverageFormula_(responseConditions),
@@ -209,29 +216,30 @@ function weeklyFormulaRows_(rows) {
 }
 
 function cohortListFormula_() {
-  return '=IFERROR(SORT(UNIQUE(FILTER(Leads!G2:G,Leads!G2:G<>""))),"")';
+  return '=IFERROR(SORT(UNIQUE(FILTER(Leads!G2:G,Leads!A2:A<>"",Leads!G2:G<>""))),"")';
 }
 
 function cohortFormulaRows_(rows) {
   return Array.from({length: rows}, (_, index) => {
     const r = index + 2;
-    const sentIdsForCohort = `FILTER(OutreachHistory!A$2:A,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0)))`;
-    const replyConditions = `MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<B${r}+1,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!AC$2:AC,${sentIdsForCohort},0)),ISNUMBER(MATCH(MessageEvents!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0))`;
-    const responseConditions = `MessageEvents!A$2:A<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<B${r}+1,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MessageEvents!AE$2:AE),MessageEvents!AE$2:AE>=0,REGEXMATCH(MessageEvents!AF$2:AF,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0))`;
+    const cohortLeadIds = `FILTER(Leads!A$2:A,Leads!A$2:A<>"",Leads!G$2:G=C${r})`;
+    const sentIdsForCohort = `FILTER(OutreachHistory!A$2:A,OutreachHistory!A$2:A<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0)))`;
+    const replyConditions = `MessageEvents!B$2:B<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<B${r}+1,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!AC$2:AC,${sentIdsForCohort},0)),ISNUMBER(MATCH(MessageEvents!B$2:B,${cohortLeadIds},0))`;
+    const responseConditions = `MessageEvents!A$2:A<>"",MessageEvents!B$2:B<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=A${r},MessageEvents!G$2:G<B${r}+1,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MessageEvents!AE$2:AE),MessageEvents!AE$2:AE>=0,REGEXMATCH(MessageEvents!AF$2:AF,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!B$2:B,${cohortLeadIds},0))`;
     return [
       `=IF(C${r}="","",EOMONTH(TODAY(),-1)+1)`,
       `=IF(C${r}="","",EOMONTH(TODAY(),0))`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!G$2:G=C${r},Leads!N$2:N>=A${r},Leads!N$2:N<B${r}+1)),0))`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!B$2:B,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0)))),0))`,
+      `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!N$2:N>=A${r},Leads!N$2:N<B${r}+1`).slice(1)})`,
+      `=IF(C${r}="","",${uniqueCountFormula_('OutreachHistory!B$2:B', `OutreachHistory!B$2:B<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=A${r},OutreachHistory!D$2:D<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0))`).slice(1)})`,
       `=IF(C${r}="","",IFERROR(${uniqueCountExpression_('MessageEvents!B$2:B', replyConditions)},0))`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!G$2:G=C${r},Leads!F$2:F="qualified")),0))`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!G$2:G=C${r},Leads!F$2:F="converted")),0))`,
+      `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F="qualified"`).slice(1)})`,
+      `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F="converted"`).slice(1)})`,
       `=IFERROR(F${r}/E${r},)`, `=IFERROR(H${r}/G${r},)`, `=IF(C${r}="","",NOW())`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J))),0))`,
-      `=IF(C${r}="","",IFERROR(AVERAGE(FILTER(Leads!J$2:J,Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J))),))`,
-      ...[[0,1000],[1000,10000],[10000,100000],[100000,Number.MAX_SAFE_INTEGER]].map(([min,max]) => `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J),Leads!J$2:J>=${min},Leads!J$2:J<${max})),0))`),
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0)))),0))`,
-      `=IF(C${r}="","",IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,FILTER(Leads!A$2:A,Leads!G$2:G=C${r}),0)))),0))`,
+      `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J)`).slice(1)})`,
+      `=IF(C${r}="","",IFERROR(AVERAGE(FILTER(Leads!J$2:J,Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J))),))`,
+      ...[[0,1000],[1000,10000],[10000,100000],[100000,Number.MAX_SAFE_INTEGER]].map(([min,max]) => `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J),Leads!J$2:J>=${min},Leads!J$2:J<${max}`).slice(1)})`),
+      `=IF(C${r}="","",${uniqueCountFormula_('OutreachHistory!A$2:A', `OutreachHistory!A$2:A<>"",OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0))`).slice(1)})`,
+      `=IF(C${r}="","",${uniqueCountFormula_('OutreachHistory!A$2:A', `OutreachHistory!A$2:A<>"",OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0))`).slice(1)})`,
       `=IFERROR(S${r}/R${r},)`,
       `=IF(C${r}="","",IFERROR(${uniqueCountExpression_('MessageEvents!A$2:A', responseConditions)},0))`,
       `=IF(C${r}="","",${uniqueResponseAverageFormula_(responseConditions).slice(1)})`,
@@ -240,7 +248,8 @@ function cohortFormulaRows_(rows) {
 }
 
 function uniqueCountExpression_(range, conditions) {
-  return `COUNTUNIQUE(FILTER(${range},${conditions}))`;
+  const filtered = `FILTER(${range},${range}<>"",${conditions})`;
+  return `IF(IFERROR(ROWS(${filtered}),0)=0,0,COUNTUNIQUE(${filtered}))`;
 }
 
 function uniqueCountFormula_(range, conditions) {
@@ -279,26 +288,33 @@ function dashboardCards_() {
 
 function dashboardMetricFormulas_() {
   const todayStart = 'TODAY()-WEEKDAY(TODAY(),2)+1';
-  const sentIdsThisWeek = `FILTER(OutreachHistory!A$2:A,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=${todayStart},OutreachHistory!D$2:D<${todayStart}+7)`;
+  const sentIdsThisWeek = `FILTER(OutreachHistory!A$2:A,OutreachHistory!A$2:A<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=${todayStart},OutreachHistory!D$2:D<${todayStart}+7)`;
   const replyConditions = `MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=${todayStart},MessageEvents!G$2:G<${todayStart}+7,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MATCH(MessageEvents!AC$2:AC,${sentIdsThisWeek},0))`;
   const responseConditions = `MessageEvents!A$2:A<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=${todayStart},MessageEvents!G$2:G<${todayStart}+7,MessageEvents!AC$2:AC<>"",REGEXMATCH(MessageEvents!AD$2:AD,"^(official_reply_to_mid|manual_user_verified)$"),ISNUMBER(MessageEvents!AE$2:AE),MessageEvents!AE$2:AE>=0,REGEXMATCH(MessageEvents!AF$2:AF,"^(official_reply_to_mid|manual_user_verified)$")`;
+  const newLeadConditions = `Leads!A$2:A<>"",Leads!N$2:N>=${todayStart},Leads!N$2:N<${todayStart}+7`;
+  const sentConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=${todayStart},OutreachHistory!D$2:D<${todayStart}+7`;
+  const inboundConditions = `MessageEvents!A$2:A<>"",MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=${todayStart},MessageEvents!G$2:G<${todayStart}+7`;
+  const qualifiedConditions = 'Leads!A$2:A<>"",Leads!F$2:F="qualified"';
+  const convertedConditions = 'Leads!A$2:A<>"",Leads!F$2:F="converted"';
+  const draftsConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=${todayStart},OutreachHistory!N$2:N<${todayStart}+7`;
+  const sentDraftConditions = `OutreachHistory!A$2:A<>"",OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=${todayStart},OutreachHistory!N$2:N<${todayStart}+7`;
   return [
-    '=COUNTIFS(Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified",Leads!F2:F,"<>")',
-    `=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!N$2:N>=${todayStart},Leads!N$2:N<${todayStart}+7)),0)`,
-    `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!E$2:E="sent_manual",OutreachHistory!D$2:D>=${todayStart},OutreachHistory!D$2:D<${todayStart}+7)),0)`,
-    `=IFERROR(COUNTUNIQUE(FILTER(MessageEvents!A$2:A,MessageEvents!F$2:F="inbound",MessageEvents!G$2:G>=${todayStart},MessageEvents!G$2:G<${todayStart}+7)),0)`,
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified",Leads!F2:F,"<>")',
+    uniqueCountFormula_('Leads!A$2:A', newLeadConditions),
+    uniqueCountFormula_('OutreachHistory!A$2:A', sentConditions),
+    uniqueCountFormula_('MessageEvents!A$2:A', inboundConditions),
     `=IFERROR(${uniqueCountExpression_('MessageEvents!AC$2:AC', replyConditions)}/B4,)`,
-    '=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!F$2:F="qualified")),0)',
-    '=IFERROR(COUNTUNIQUE(FILTER(Leads!A$2:A,Leads!F$2:F="converted")),0)',
-    '=COUNTIFS(Leads!R2:R,"<"&TODAY(),Leads!R2:R,">0",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
-    '=IFERROR(AVERAGE(FILTER(Leads!J2:J,Leads!J2:J<>"",Leads!F2:F<>"",Leads!F2:F<>"archived",Leads!F2:F<>"disqualified")),)',
-    '=COUNTIFS(Leads!J2:J,">=0",Leads!J2:J,"<1000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
-    '=COUNTIFS(Leads!J2:J,">=1000",Leads!J2:J,"<10000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
-    '=COUNTIFS(Leads!J2:J,">=10000",Leads!J2:J,"<100000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
-    '=COUNTIFS(Leads!J2:J,">=100000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
-    '=COUNTIFS(OutreachHistory!E2:E,"draft_created",OutreachHistory!G2:G,"<>",OutreachHistory!H2:H,"")',
-    `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=${todayStart},OutreachHistory!N$2:N<${todayStart}+7)),0)`,
-    `=IFERROR(COUNTUNIQUE(FILTER(OutreachHistory!A$2:A,OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=${todayStart},OutreachHistory!N$2:N<${todayStart}+7)),0)`,
+    uniqueCountFormula_('Leads!A$2:A', qualifiedConditions),
+    uniqueCountFormula_('Leads!A$2:A', convertedConditions),
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!R2:R,"<"&TODAY(),Leads!R2:R,">0",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
+    '=IFERROR(AVERAGE(FILTER(Leads!J2:J,Leads!A2:A<>"",Leads!J2:J<>"",Leads!F2:F<>"",Leads!F2:F<>"archived",Leads!F2:F<>"disqualified")),)',
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!J2:J,">=0",Leads!J2:J,"<1000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!J2:J,">=1000",Leads!J2:J,"<10000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!J2:J,">=10000",Leads!J2:J,"<100000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
+    '=COUNTIFS(Leads!A2:A,"<>",Leads!J2:J,">=100000",Leads!F2:F,"<>",Leads!F2:F,"<>archived",Leads!F2:F,"<>disqualified")',
+    '=COUNTIFS(OutreachHistory!A2:A,"<>",OutreachHistory!E2:E,"draft_created",OutreachHistory!G2:G,"<>",OutreachHistory!H2:H,"")',
+    uniqueCountFormula_('OutreachHistory!A$2:A', draftsConditions),
+    uniqueCountFormula_('OutreachHistory!A$2:A', sentDraftConditions),
     '=IFERROR(B17/B16,)',
     uniqueCountFormula_('MessageEvents!A$2:A', responseConditions),
     uniqueResponseAverageFormula_(responseConditions),

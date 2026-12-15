@@ -1,5 +1,11 @@
 # Independent review log
 
+## 2026-12-15 — reporting empty-set and mirror parity review
+
+- Independent reviewer found that an empty `COUNTUNIQUE(FILTER(...))` source could evaluate as 1 and identified a weekly mirror mismatch for qualified/converted snapshots. Implementation now wraps the filtered row count with `IFERROR(...,0)` and returns literal zero before counting unique IDs; weekly mirror snapshots are limited to leads created in the requested week. Source-specific stable-ID assertions and missing-ID fixtures were added.
+- Root reproduced the Sheets behavior in the disposable workbook: blank `OutreachHistory` IDs had `COUNTIF(range,"<>")=0` and filtered row count 0, while COUNTIF applied to an empty FILTER returned 1. The final nested `IFERROR(ROWS(FILTER(...)),0)` guard evaluated to 0. A synthetic one-send/no-reply case returned reply rate 0; the zero-send case returned count 0 and a blank rate.
+- Independent re-review of the final source and focused tests found no remaining P1/P2. Root then ran the full suite, Windows and Git Bash safety suites. Review scope is limited to reporting formulas/mirror; it does not approve the Apps Script initializer, n8n-to-Sheets credentials/writes, production data, or final deployment.
+
 ## Latest independent reviews — 2026-12-07
 
 - **Client acceptance review — conditional rejection for business deployment.** The final C1–C10 review and native evidence are recorded in the dedicated review section below. Reviewer reruns passed the 68/68 Node suite (no skips), Windows operations (9 assertions), and Git Bash operations (6 assertions). Their initial discovery of the uncommitted repository was resolved by the Project Lead: the product handover is committed locally at `cb87439017e886cd68eac939b8eae6eb7490894a`. This internal review is not the human client's approval.

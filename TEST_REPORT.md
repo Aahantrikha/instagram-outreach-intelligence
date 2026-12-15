@@ -1,5 +1,13 @@
 # Test report
 
+## 2026-12-15 — reporting zero-source regression
+
+- PASS — `node --test tests/reporting-setup.test.cjs tests/reporting.test.cjs`: 2/2 passed. Added coverage for empty-filter guards, source-specific stable IDs, missing-ID events, and weekly current-status snapshots limited to the acquisition week.
+- PASS — Full suite with `CHROME_FOR_TESTING_PATH` set to Chrome for Testing 158.0.8127.107: `node --test tests/*.test.cjs`, 68/68 passed, 0 failures, 0 skipped. The browser case submitted the synthetic payload through the extension popup to the local loopback mock.
+- PASS — `pwsh -NoProfile -File tests/ops-safety.test.ps1`: 15 assertions. Git Bash `tests/ops-safety.sh`: 6 assertions; `bash -n` passed for the start, backup, listener, and common ops scripts.
+- PASS WITH LIMIT — Manually entered formulas derived from `setup-reporting.gs` in the disposable signed-in Sheet. With no send rows, Weekly manual_sends evaluated to 0 and reply_rate remained blank. With one synthetic `sent_manual` row and no MessageEvents, manual_sends evaluated to 1 and reply_rate to 0. The synthetic send row and temporary diagnostic cells were cleared afterward. This did not execute the Apps Script initializer or any n8n workflow/write and does not establish live CRM integration.
+- FINDING / FIXED — The initial nonblank-ID filter alone still allowed an empty FILTER/COUNTUNIQUE result to display 1. A COUNTIF-on-empty-FILTER gate also returned 1 in the actual Sheet. Replaced it with an inner `IFERROR(ROWS(FILTER(...)),0)=0` guard before COUNTUNIQUE; the final source-equivalent zero-send formula returned 0. Independent re-review found no remaining P1/P2 in this reporting change.
+
 ## Latest root verification — 2026-12-09
 
 - PASS — After a test-harness invocation accidentally pointed `CHROME_FOR_TESTING_PATH` at branded Chrome (which ignores the unpacked-extension launch flags), reran against the retained Chrome for Testing 158.0.8127.107 binary: 68/68, 0 failures, 0 skipped. The exact CFT popup-to-loopback mock E2E passed. The misconfigured invocation had 67 passes and one E2E setup timeout; it was not a product regression.

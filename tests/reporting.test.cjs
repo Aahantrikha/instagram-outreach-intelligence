@@ -26,6 +26,26 @@ assert.equal(w.new_leads,4); assert.equal(w.outreach_sent_manual,2); assert.equa
 assert.equal(w.qualified_leads,1); assert.equal(w.converted_leads,1); assert.equal(w.conversion_rate,1);
 assert.equal(w.drafts_created,2); assert.equal(w.drafts_sent_from_weekly_cohort,1); assert.equal(w.draft_to_manual_send_rate,0.5);
 assert.equal(w.linked_responses,2); assert.equal(w.average_response_time_seconds,150);
+const statusSnapshot=weekly([
+  {lead_id:'qualified-in',status:'qualified',created_at:'2026-12-02T00:00:00Z'},
+  {lead_id:'converted-in',status:'converted',created_at:'2026-12-03T00:00:00Z'},
+  {lead_id:'qualified-out',status:'qualified',created_at:'2026-11-28T00:00:00Z'},
+  {lead_id:'converted-out',status:'converted',created_at:'2026-11-28T00:00:00Z'},
+],[],[],'2026-11-30');
+assert.equal(statusSnapshot.qualified_leads,1,'qualified status snapshot excludes qualified leads created outside the week');
+assert.equal(statusSnapshot.converted_leads,1,'converted status snapshot excludes converted leads created outside the week');
+const oldStatusOnly=weekly([
+  {lead_id:'qualified-out',status:'qualified',created_at:'2026-11-28T00:00:00Z'},
+  {lead_id:'converted-out',status:'converted',created_at:'2026-11-28T00:00:00Z'},
+],[],[],'2026-11-30');
+assert.equal(oldStatusOnly.qualified_leads,0);
+assert.equal(oldStatusOnly.converted_leads,0);
+const statusSnapshotWeek=weekly([
+  {lead_id:'qualified-in',status:'qualified',created_at:'2026-12-02T00:00:00Z'},
+  {lead_id:'converted-in',status:'converted',created_at:'2026-12-03T00:00:00Z'},
+],[],[],'2026-11-30');
+assert.equal(statusSnapshotWeek.qualified_leads,1);
+assert.equal(statusSnapshotWeek.converted_leads,1);
 assert.deepEqual(responseTimeMetrics([
   {provider_event_id:'dup',linkage_source:'official_reply_to_mid',response_time_source:'official_reply_to_mid',original_outreach_id:'o1',response_time_seconds:120},
   {provider_event_id:'dup',linkage_source:'official_reply_to_mid',response_time_source:'official_reply_to_mid',original_outreach_id:'o1',response_time_seconds:121},
@@ -45,5 +65,26 @@ assert.equal(c.length,1); assert.equal(c[0].cohort,'c1'); assert.equal(c[0].cont
 assert.equal(c[0].average_follower_count,5250); assert.equal(c[0].follower_0_999,1); assert.equal(c[0].follower_10000_99999,1);
 assert.equal(c[0].drafts_created_in_period,2); assert.equal(c[0].drafts_sent_from_period_cohort,1); assert.equal(c[0].draft_to_manual_send_rate,0.5);
 assert.equal(c[0].linked_responses,3); assert.equal(c[0].average_response_time_seconds,200);
+const emptyWeek=weekly([],[],[],'2026-11-30');
+assert.deepEqual({new_leads:emptyWeek.new_leads,sends:emptyWeek.outreach_sent_manual,replies:emptyWeek.inbound_replies,
+  reply_rate:emptyWeek.reply_rate,conversion_rate:emptyWeek.conversion_rate},
+{new_leads:0,sends:0,replies:0,reply_rate:null,conversion_rate:null},'empty source gives zero counts and blank zero-denominator rates');
+const missingMessageIds=weekly([],[],[
+  {provider_event_id:'',direction:'inbound',event_at:'2026-12-02T00:00:00Z'},
+  {provider_event_id:'evt-no-lead',lead_id:'',direction:'inbound',event_at:'2026-12-02T00:00:00Z',
+    original_outreach_id:'out-1',linkage_source:'official_reply_to_mid',response_time_source:'official_reply_to_mid',response_time_seconds:15},
+],'2026-11-30');
+assert.equal(missingMessageIds.inbound_replies,1,'missing provider event IDs are not counted as replies');
+assert.equal(missingMessageIds.linked_responses,1,'response events use provider event ID as their stable identity');
+assert.deepEqual(cohorts([],[],[{provider_event_id:'evt-no-lead',lead_id:'',direction:'inbound',event_at:'2026-12-02T00:00:00Z'}],
+  '2026-12-01','2026-12-07'),[],'messages with missing lead IDs cannot create cohort counts');
+const missingIds=[
+  {created_at:'2026-12-01T00:00:00Z',status:'qualified',cohort:'c1'},
+  {lead_id:'',created_at:'2026-12-02T00:00:00Z',status:'converted',cohort:'c1'},
+];
+const missingIdWeek=weekly(missingIds,[{event_type:'sent_manual',outreach_id:'',occurred_at:'2026-12-02T00:00:00Z'}],[], '2026-11-30');
+assert.deepEqual({new_leads:missingIdWeek.new_leads,sends:missingIdWeek.outreach_sent_manual,qualified:missingIdWeek.qualified_leads,converted:missingIdWeek.converted_leads},
+{new_leads:0,sends:0,qualified:0,converted:0},'rows without stable IDs do not count as entities');
+assert.deepEqual(cohorts(missingIds,[],[],'2026-12-01','2026-12-07'),[],'cohort metrics omit leads without stable IDs');
 assert.throws(()=>weekStart('bad-date'),/Invalid timestamp/);
 console.log('PASS reporting calculations: UTC weeks, response times, follow-up funnel, and follower cohorts');

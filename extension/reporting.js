@@ -29,13 +29,13 @@ function responseTimeMetrics(messages) {
     average_response_time_seconds: eventAverages.length ? eventAverages.reduce((sum, seconds) => sum + seconds, 0) / eventAverages.length : null };
 }
 function weekly(leads, outreach, messages, start) {
-  const newLeads = new Set(leads.filter(x => x.created_at && sameWeek(x.created_at, start)).map(x => x.lead_id)).size;
+  const newLeads = new Set(leads.filter(x => x.lead_id && x.created_at && sameWeek(x.created_at, start)).map(x => x.lead_id)).size;
   const sent = new Set(outreach.filter(x => x.event_type === 'sent_manual' && x.occurred_at && sameWeek(x.occurred_at, start)).map(x => x.outreach_id).filter(Boolean)).size;
   const replies = new Set(messages.filter(x => x.direction === 'inbound' && x.event_at && sameWeek(x.event_at, start)).map(x => x.provider_event_id).filter(Boolean)).size;
   const weekSentIds = new Set(outreach.filter(x => x.event_type === 'sent_manual' && x.occurred_at && sameWeek(x.occurred_at, start)).map(x => x.outreach_id).filter(Boolean));
   const repliedOutreachIds = new Set(messages.filter(x => x.direction === 'inbound' && x.event_at && sameWeek(x.event_at, start) && ['official_reply_to_mid', 'manual_user_verified'].includes(x.linkage_source) && weekSentIds.has(x.original_outreach_id)).map(x => x.original_outreach_id));
-  const qualified = new Set(leads.filter(x => x.status === 'qualified').map(x => x.lead_id)).size;
-  const converted = new Set(leads.filter(x => x.status === 'converted').map(x => x.lead_id)).size;
+  const qualified = new Set(leads.filter(x => x.lead_id && x.status === 'qualified' && x.created_at && sameWeek(x.created_at, start)).map(x => x.lead_id)).size;
+  const converted = new Set(leads.filter(x => x.lead_id && x.status === 'converted' && x.created_at && sameWeek(x.created_at, start)).map(x => x.lead_id)).size;
   const drafts = outreach.filter(x => Boolean(String(x.draft_text || '').trim()) && x.created_at && sameWeek(x.created_at, start));
   const draftsCreated = new Set(drafts.map(x => x.outreach_id).filter(Boolean)).size;
   const draftsSent = new Set(drafts.filter(x => x.event_type === 'sent_manual' && String(x.sent_text || '').trim()).map(x => x.outreach_id).filter(Boolean)).size;
@@ -82,18 +82,19 @@ function inPeriod(value, start, end) {
 function cohorts(leads, outreach, messages, periodStart, periodEnd) {
   const groups = new Map();
   for (const lead of leads) {
+    if (!lead.lead_id) continue;
     const cohort = lead.cohort || 'unassigned';
     if (!groups.has(cohort)) groups.set(cohort, []);
     groups.get(cohort).push(lead);
   }
   return [...groups.entries()].map(([cohort, group]) => {
-    const ids = new Set(group.map(x => x.lead_id));
+    const ids = new Set(group.map(x => x.lead_id).filter(Boolean));
     const contacted = new Set(outreach.filter(x => ids.has(x.lead_id) && x.event_type === 'sent_manual' && inPeriod(x.occurred_at, periodStart, periodEnd)).map(x => x.lead_id)).size;
     const periodSentIds = new Set(outreach.filter(x => ids.has(x.lead_id) && x.event_type === 'sent_manual' && inPeriod(x.occurred_at, periodStart, periodEnd)).map(x => x.outreach_id).filter(Boolean));
     const replied = new Set(messages.filter(x => ids.has(x.lead_id) && x.direction === 'inbound' && inPeriod(x.event_at, periodStart, periodEnd) && ['official_reply_to_mid', 'manual_user_verified'].includes(x.linkage_source) && periodSentIds.has(x.original_outreach_id)).map(x => x.lead_id)).size;
-    const qualified = new Set(group.filter(x => x.status === 'qualified').map(x => x.lead_id)).size;
-    const converted = new Set(group.filter(x => x.status === 'converted').map(x => x.lead_id)).size;
-    const leadsAdded = new Set(group.filter(x => inPeriod(x.created_at, periodStart, periodEnd)).map(x => x.lead_id)).size;
+    const qualified = new Set(group.filter(x => x.lead_id && x.status === 'qualified').map(x => x.lead_id)).size;
+    const converted = new Set(group.filter(x => x.lead_id && x.status === 'converted').map(x => x.lead_id)).size;
+    const leadsAdded = new Set(group.filter(x => x.lead_id && inPeriod(x.created_at, periodStart, periodEnd)).map(x => x.lead_id)).size;
     const distribution = followerDistribution(group);
     const cohortDrafts = new Set(outreach.filter(x => ids.has(x.lead_id) && String(x.draft_text || '').trim() && inPeriod(x.created_at, periodStart, periodEnd)).map(x => x.outreach_id).filter(Boolean));
     const cohortDraftsSent = new Set(outreach.filter(x => ids.has(x.lead_id) && String(x.draft_text || '').trim() && String(x.sent_text || '').trim() && x.event_type === 'sent_manual' && inPeriod(x.created_at, periodStart, periodEnd)).map(x => x.outreach_id).filter(Boolean));

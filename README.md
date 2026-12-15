@@ -13,6 +13,7 @@ Development implementation with tested local helpers, Chrome extension source, a
 - `workflows/`: importable n8n workflow JSON.
 - `tests/`: local checks and fixtures.
 - `docs/deployment-checklist.md`: staged installation, credential, validation, and release gates.
+- [`MACBOOK-HANDOFF.md`](MACBOOK-HANDOFF.md): clone, restore local setup, and resume the active work on macOS.
 - `docs/screenshots/extension-popup.png`: synthetic Chrome extension popup capture.
 
 ## Constraints

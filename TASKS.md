@@ -31,7 +31,7 @@
 - [x] Loopback-only mock n8n fixture and browser harness independently reviewed; no remaining P1/P2 finding in the reviewed harness.
 - [x] Meta metric documentation checked against current official references; Business Discovery and public-field limitations are documented.
 - [x] All five product workflow exports set success/error `none`, manual false, and progress false; static tests cover each export. Native n8n 3.4.4 production failure/Error Workflow run on isolated `EXECUTIONS_DATA_PRUNE=false` confirmed transient raw source input, no sentinel in the Error Workflow row, one safe eight-field recorder result, and zero execution rows/data after completion. Manual/editor run still retains synthetic payload in a soft-deleted row. Latest B889 allowlist rebuild passed static checks; corrected-hash native run and target runtime policy remain open.
-- [x] C8 Dashboard/Weekly/Cohorts expanded with follower distribution, draft-to-send funnel, exact-linked reply metrics, and response-time metrics; local calculation/initializer suite passes. Independent review found two P2 discrepancies (provenance/link-ID guards and duplicate weighting); both fixes pass local tests and independent re-review. Live formula evaluation remains open.
+- [x] C8 Dashboard/Weekly/Cohorts include follower distribution, draft-to-send funnel, exact-linked reply metrics, and response-time metrics. Fixed empty FILTER/COUNTUNIQUE formulas counting as one, aligned weekly qualified/converted snapshots to created-in-week leads, and tightened identity-guard regressions. Independent review approved the revised formulas; manual live Sheet checks confirmed zero sends + blank reply rate and one send + zero replies = reply rate 0. Apps Script initialization and direct n8n writes remain open.
 - [x] Correct the current Chrome contract in the acceptance records to the exact 17 fields; earlier 7-/9-field results are now labeled superseded. Extension-to-mock E2E directly verifies the 17-key object; actual CFT popup-to-local-proxy-to-native Lead Intake webhook passed once with HTTP 200 and all normalized assertions. Sheets outputs were fixture-pinned, not live.
 - [x] Initialize `outreach-system` as a standalone local Git repository on `codex/instagram-outreach-crm`; no remote is configured. Add ignore rules for local n8n data, databases, backup ZIPs, `node_modules`, and secrets.
 - [x] Close the scoped security P2s: public Meta callback is gated on an external rate-limited HTTPS proxy; backup scripts require explicit stopped-runtime and protected-destination attestations and disclose that archives remain unencrypted. Independent security re-review found no remaining P1/P2 in its source scope; final runtime/client acceptance is still open.
@@ -61,11 +61,11 @@
 
 ## Active
 
-- None. All implementation, local integration, review, and documentation work available without external accounts/hardware is complete.
+- [x] Repair and verify reporting empty-set semantics end to end: implementation, independent review, full local regression, and two live disposable-Sheet cases complete. Continue the external authorization/hardware acceptance gates below; the overall project is not complete.
 
 ## Pending / blocked on external authorization or hardware
 
-- [ ] Run direct lead/message writes and the reporting initializer in an authorized disposable Google spreadsheet; inspect resulting rows and live formula values.
+- [ ] Run direct lead/message writes and the reporting initializer in an authorized disposable Google spreadsheet; inspect resulting rows and initializer-generated live formulas. Representative source-equivalent formulas have been evaluated manually, but no n8n write or initializer execution has occurred in the signed-in Sheet.
 - [ ] Meta app/account authorization, documented permissions/access level, HTTPS callback and authorized event delivery.
 - [ ] Native macOS runtime/install checks and a real 8 GB performance profile; hardware is unavailable in this environment.
 - [ ] Confirm the actual target n8n runtime/channel, target-runtime restore, retention policy and concurrency behavior; no target instance or credentials are configured here.
@@ -90,4 +90,4 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 ## Active goal status
 
-**Blocked on external prerequisites; not complete.** No host-unblocked implementation, review, integration fixture, or documentation task remains in this checkout. Pending items requiring external access/hardware are the direct n8n-to-Google-Sheets acceptance run, authorized Meta delivery, target-runtime/credential review, a Mac and real 8 GB hardware, physical toolbar interaction, and human client acceptance. If any prerequisite becomes available, resume the specific checklist item and keep the goal active until all acceptance evidence passes.
+**Active; not complete.** The reporting repair and all currently unblocked source, fixture, and review work are complete. Continue pursuing direct n8n-to-Google-Sheets acceptance, authorized Meta delivery, target-runtime/credential review, native Mac and real 8 GB hardware checks, physical toolbar interaction, and actual human client acceptance. Do not treat manual formulas or synthetic fixtures as live workflow integration, and keep the goal active until every acceptance criterion is verified.

@@ -1,5 +1,11 @@
 # Progress
 
+## Latest continuation — 2026-12-15, reporting empty-set repair
+
+Audited the generated Dashboard, Weekly, and Cohorts count formulas after the live disposable Sheet showed `COUNTUNIQUE(FILTER(...))` could display 1 for an empty source. Fixed the shared formula builder to convert empty-filter row-count errors to zero before calling COUNTUNIQUE, added stable-ID guards, and synchronized local weekly qualified/converted snapshots with the created-in-week definition. A separate reviewer checked the exact change and tests with no remaining P1/P2.
+
+Root independently ran the full Chrome-for-Testing suite (68/68, zero failures/skips), Windows operations (15 assertions), and Git Bash operations (6 assertions plus syntax checks). In the disposable Sheet, source-equivalent formulas yielded manual_sends=0 with blank reply_rate when no sends existed, and manual_sends=1 with reply_rate=0 for one synthetic manual send and no replies. Temporary send and diagnostic cells were cleared; only the previously entered synthetic lead remains. These were manually entered formulas, not Apps Script initialization or n8n workflow writes. Direct n8n-to-Sheets, credentials, Meta authorization, target n8n, macOS/8 GB hardware, toolbar, and human acceptance remain open.
+
 ## Latest continuation — 2026-12-09
 
 Re-read the acceptance/task/review records and refreshed the full local regression against the committed checkout. Chrome for Testing 158.0.8127.107 passed 68/68 Node tests, zero skips; Windows operations pass 15 assertions and Git Bash operations pass 6. One invocation mistakenly pointed the E2E at branded Chrome and failed its extension-load setup; rerunning with the retained official CFT binary passed. Remaining requirements still depend on live account credentials, target runtime details, physical hardware and human approval; see `TASKS.md` and `REVIEW_LOG.md`.
