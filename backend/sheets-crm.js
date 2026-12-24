@@ -253,7 +253,8 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     const useInitialDraft = input.useInitialDraft === true;
     if (useInitialDraft && eventType !== 'sent_manual') throw new Error('Only a manual send can be linked to the saved initial draft');
     const outcome = cleanText(input.outcome, 120, 'Outcome');
-    const occurredAt = validTimestamp(input.occurredAt, 'occurredAt', now());
+    if (input.occurredAt == null || input.occurredAt === '') throw new Error('Outreach timestamp is required for retry-safe logging');
+    const occurredAt = validTimestamp(input.occurredAt, 'occurredAt', '');
     const tables = await readTabs();
     const matches = tables.Leads.filter(row => String(row.username || '').replace(/^@+/, '').toLowerCase() === username);
     if (matches.length > 1) throw new Error('Identity conflict: multiple lead rows match; review the Leads tab before retrying');

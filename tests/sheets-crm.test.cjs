@@ -157,10 +157,11 @@ test('manual outreach logging records a sent action and retries to one stable sp
 test('manual outreach rejects unsupported, incomplete, and unknown-lead events before writes', async () => {
   const fake = fakeSheets();
   const crm = createSheetsCRM(fake.sheets);
-  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram', sentText: 'Hello' }), /Lead not found/);
-  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram' }), /Sent text is required/);
-  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'automated_send', channel: 'instagram', sentText: 'Hello' }), /Invalid outreach event type/);
-  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'call_note', channel: 'telegram', notes: 'Call' }), /Invalid outreach channel/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram', sentText: 'Hello', occurredAt: '2026-12-15T11:45:00Z' }), /Lead not found/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram', occurredAt: '2026-12-15T11:45:00Z' }), /Sent text is required/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'automated_send', channel: 'instagram', sentText: 'Hello', occurredAt: '2026-12-15T11:45:00Z' }), /Invalid outreach event type/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'call_note', channel: 'telegram', notes: 'Call', occurredAt: '2026-12-15T11:45:00Z' }), /Invalid outreach channel/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'call_note', channel: 'phone', notes: 'Call' }), /timestamp is required for retry-safe logging/);
   assert.equal(fake.writeCalls, 0);
 });
 

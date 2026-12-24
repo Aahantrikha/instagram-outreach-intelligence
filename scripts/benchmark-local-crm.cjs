@@ -76,7 +76,7 @@ async function main() {
         headers: { Origin: `chrome-extension://${extensionId}`, 'X-Outreach-Token': token, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: `benchmark.creator.${index}`, eventType: 'sent_manual', channel: 'instagram',
-          sentText: `Synthetic manually recorded outreach ${index}`, outcome: 'awaiting reply',
+          sentText: `Synthetic manually recorded outreach ${index}`, outcome: 'awaiting reply', occurredAt: new Date().toISOString(),
         }),
       });
       const result = await response.json();
