@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, Google Sheets scope recheck
+
+Confirmed the selected OAuth `drive.file` scope is Google's recommended non-sensitive per-file Sheets scope and is explicitly accepted by `spreadsheets.create`. This validates the least-privilege design for creating a new CRM sheet. It does not verify OAuth or live Sheet behavior; no credentials or calls were used. Details and sources are in the latest Test Report entry.
+
 ## Latest continuation — 2026-12-24, official Meta contract recheck
 
 Verified the local Business Discovery request against Meta's current official endpoint reference and overview. The local caller-ID/target-username request shape and v27 follower/media fields match the official example. The endpoint-specific page requires Facebook Login with the listed permissions and supports other Business or Creator targets; documentation remains inconsistent about Unified Login, so the implementation does not depend on it. This is documentation evidence only; live permission approval and API behavior remain unverified. Sources are recorded at the top of `TEST_REPORT.md`.

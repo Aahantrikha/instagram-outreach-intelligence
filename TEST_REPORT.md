@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Google Sheets OAuth scope contract
+
+- PASS — Checked `backend/google-oauth.js`'s `drive.file` scope against current Google documentation. Google lists `drive.file` as the recommended Sheets scope, and `spreadsheets.create` explicitly accepts it. This fits the selected path where the app creates its own new CRM spreadsheet and then uses that file. [Google Sheets API scopes](https://developers.google.com/workspace/sheets/api/scopes?hl=en) · [spreadsheets.create authorization scopes](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/create?apix=true)
+- NOT VERIFIED — Scope documentation does not validate the user's OAuth Desktop client, consent, refresh-token persistence, or a real create/write/readback. No credentials or live API requests were used.
+
 ## Latest continuation — 2026-12-24, official Meta Business Discovery contract
 
 - PASS — Checked the current official Meta endpoint reference against `backend/sheets-crm.js`: the request is made on the app user's professional Instagram ID and names the target username inside `business_discovery`. The endpoint reference says it is available with Instagram API with Facebook Login, targets Business or Creator accounts, and requires a Facebook User token with `instagram_basic`, `instagram_manage_insights`, and `pages_read_engagement`; Business Manager Page roles require `ads_read` or `ads_management`. [Meta Business Discovery endpoint reference](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/business_discovery)
