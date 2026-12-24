@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, fail-closed growth regression
+
+Added coverage for a denied Sheets grid expansion: the client returns a sanitized failure and never issues the values write past the existing grid. Focused Google Sheets tests passed 13/13. Full constrained Node 24 suite passed 130, failed 0, with one expected Chrome E2E skip. Live Sheet growth remains unverified.
+
 ## Latest continuation — 2026-12-24, Google Sheets grid growth
 
 Closed the 1,000-row tab-capacity gap for direct API writes. The client now checks grid metadata only when a write goes past row 1,000/current known capacity and extends the affected tab before writing. A synthetic test covers Leads row 1,001 and MetricHistory row 4,001 and confirms a repeat write avoids another metadata read. Full constrained Node 24 suite passed 129 with one expected Chrome E2E skip. Live dimension growth/writeback still requires the user's Google OAuth and new disposable Sheet.

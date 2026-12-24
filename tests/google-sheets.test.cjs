@@ -122,6 +122,26 @@ test('out-of-grid CRM writes extend only the required sheet rows before values a
   assert.equal(calls.length, 4, 'cached grid capacity avoids repeated metadata reads');
 });
 
+test('a rejected grid expansion prevents the out-of-grid values write', async () => {
+  const calls = [];
+  const api = client(async (url, options) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, options });
+    if (options.method === 'GET') return Response.json({ sheets: [
+      { properties: { title: 'Leads', sheetId: 11, gridProperties: { rowCount: 1000 } } },
+    ] });
+    return new Response('synthetic denied metadata detail', { status: 403 });
+  });
+  await assert.rejects(api.batchWriteValues([{ range: "'Leads'!A1001:AO1001", values: [['lead-id']] }]), error => {
+    assert.equal(error.message, 'Google Sheets API request failed with HTTP 403');
+    assert.doesNotMatch(error.message, /synthetic denied metadata detail/);
+    return true;
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].url.pathname, /:batchUpdate$/);
+  assert.ok(!calls.some(call => call.url.pathname.endsWith('/values:batchUpdate')));
+});
+
 test('workbook metadata and structure updates use authenticated Google endpoints', async () => {
   const calls = [];
   const api = client(async (url, options) => {

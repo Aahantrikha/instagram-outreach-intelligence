@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, fail-closed grid expansion
+
+- PASS — Added failure-path coverage proving an HTTP 403 from the Sheets structural expansion is sanitized and prevents the subsequent values write. The focused Google Sheets suite passed 13/13. Full serial Node 24.24.0 suite under a 128 MiB old-space cap: 130 passed, 0 failed, 1 skipped (Chrome for Testing path not configured).
+- NOT VERIFIED — Grid growth is still synthetic; no live OAuth or row-4,001 Sheet write/readback was performed.
+
 ## Latest continuation — 2026-12-24, Google Sheets grid growth
 
 - FIX — New and newly initialized CRM tabs start with 1,000 rows, while metric and outreach histories can exceed that at ordinary lead counts. `GoogleSheetsClient.batchWriteValues` now checks metadata only when a target row exceeds the default/current 1,000-row capacity, appends exactly the required rows with `appendDimension`, then writes values. Per-process capacity caching avoids repeated metadata calls. No extra metadata request is made for normal writes.
