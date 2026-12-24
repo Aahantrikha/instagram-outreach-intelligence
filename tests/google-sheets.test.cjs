@@ -142,6 +142,16 @@ test('a rejected grid expansion prevents the out-of-grid values write', async ()
   assert.ok(!calls.some(call => call.url.pathname.endsWith('/values:batchUpdate')));
 });
 
+test('oversized out-of-grid data is rejected before any grid metadata or mutation request', async () => {
+  let requests = 0;
+  const api = client(async () => { requests += 1; return Response.json({}); });
+  await assert.rejects(api.batchWriteValues([{
+    range: "'Leads'!A1001:AO1001",
+    values: [['x'.repeat(MAX_BATCH_BYTES)]],
+  }]), /1.8 MB/);
+  assert.equal(requests, 0);
+});
+
 test('workbook metadata and structure updates use authenticated Google endpoints', async () => {
   const calls = [];
   const api = client(async (url, options) => {

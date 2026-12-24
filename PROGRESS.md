@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, validate before structural changes
+
+Reordered Sheets batch validation so an oversized out-of-grid payload cannot append rows before being rejected. A regression confirms there are zero API calls in that case. Google Sheets tests passed 14/14; full constrained Node 24 suite passed 131, failed 0, with one expected Chrome E2E skip.
+
 ## Latest continuation — 2026-12-24, fail-closed growth regression
 
 Added coverage for a denied Sheets grid expansion: the client returns a sanitized failure and never issues the values write past the existing grid. Focused Google Sheets tests passed 13/13. Full constrained Node 24 suite passed 130, failed 0, with one expected Chrome E2E skip. Live Sheet growth remains unverified.

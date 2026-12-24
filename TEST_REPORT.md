@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, payload validation before grid mutation
+
+- FIX — Moved row-capacity expansion after full values-batch validation. Oversized data targeting a row beyond the current grid is now rejected before any metadata or workbook mutation request.
+- PASS — Google Sheets client suite: 14/14. Full serial Node v24.24.0 suite under 128 MiB old-space cap: 131 passed, 0 failed, 1 skipped because no Chrome for Testing path was configured.
+
 ## Latest continuation — 2026-12-24, fail-closed grid expansion
 
 - PASS — Added failure-path coverage proving an HTTP 403 from the Sheets structural expansion is sanitized and prevents the subsequent values write. The focused Google Sheets suite passed 13/13. Full serial Node 24.24.0 suite under a 128 MiB old-space cap: 130 passed, 0 failed, 1 skipped (Chrome for Testing path not configured).

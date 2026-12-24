@@ -148,12 +148,12 @@ class GoogleSheetsClient {
         throw new Error('Invalid spreadsheet write range or values');
       }
     }
-    await this.ensureWriteCapacity(data);
     const body = {
       valueInputOption: 'RAW',
       data: data.map(({ range, values }) => ({ range, majorDimension: 'ROWS', values })),
     };
     if (Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_BATCH_BYTES) throw new Error('Google Sheets batch exceeds the 1.8 MB safety limit');
+    await this.ensureWriteCapacity(data);
     return this.request(`${this.spreadsheetPath('values:batchUpdate')}`, { method: 'POST', body });
   }
 
