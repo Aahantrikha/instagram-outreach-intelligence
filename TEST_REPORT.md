@@ -7,13 +7,20 @@
 - FIXED — The browser fixture now exposes the read-only Sheets preflight that the popup checks before lead capture. The stale wait assertion was corrected to wait for the authenticated Google Sheets status.
 - CLEANUP — The task-scoped CFT folder was moved to macOS Trash after the run. No credentials, real prospect data, Google/Meta calls, or external messages were used. This does not verify live Sheets, Meta, physical toolbar activation, or the 8 GB Mac Neo.
 
+## Latest continuation — 2026-12-24, constrained-memory full workflow
+
+- PASS WITH LIMIT — `NODE_OPTIONS=--max-old-space-size=128 node scripts/benchmark-local-crm.cjs 1000`: 1,000 lead captures plus 1,000 manual outreach events (5,000 history rows) in 21,816 ms; 15.77 ms p95; 155,797,360 bytes peak Node RSS; V8 heap limit 224 MiB. Host: Node 26.15.0 on a 32 GB MacBook Pro. In-memory Sheets only; no Chrome, Google, Meta, or real messages.
+- PASS WITH LIMIT — `NODE_OPTIONS=--max-old-space-size=128 node --test --test-concurrency=1 tests/*.test.cjs`: 127 tests, 126 passed, 0 failed, 1 skipped because Chrome for Testing had been removed after the separate 127/127 CFT run above. This caps Node's V8 heap only; it does not cap total process or system memory.
+- NOT VERIFIED — The 8 GB Mac Neo, combined Chrome/service memory pressure, and live Sheets latency remain unmeasured.
+- CONFIGURATION CHECK — `backend/.env` is present but Google OAuth Desktop ID/secret, Sheet ID, and extension ID are still placeholders or unset. No connected Sheets document session is available in this chat; no credential was read for use or transmitted.
+
 ## Latest continuation — 2026-12-24, direct manual outreach logging
 
 - PASS — Added authenticated `POST /api/outreach` and popup recording for human-sent messages, call notes, and other outreach actions. New sends use content-derived IDs for exact retry deduplication, update `last_contacted_at`, and move only `new` leads to `contacted`; no API sends a message.
 - PASS — Marking a saved initial draft as manually sent updates the existing stable `lead_id|initial_draft` row, preserves the original draft, records the actual sent text, and updates lead contact state. The reporting calculation returns one created/sent draft, zero pending, and a 100% draft-to-send rate. Synthetic tests cover row-range lookup, retry after ambiguous response, duplicate prevention, validation, and the UI's local-only endpoint.
 - PASS — Current full `node --test tests/*.test.cjs`: 127 tests, 126 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. `sh tests/ops-safety.sh`: 6 assertions; backend/popup/browser test syntax checks and `git diff --check` pass.
 - PASS WITH LIMIT — Expanded offline benchmark exercised 250 lead saves and 250 manual outreach writes through the actual loopback HTTP service and in-memory Sheets: 1,250 synthetic history rows, 1,486 ms, 91.2 MB peak Node RSS, 3.99 ms p95 on Darwin arm64, Node 26.15.0, 32 GB MacBook Pro. No Google/Meta calls or messages; this is not an 8 GB Mac Neo + Chrome test. Outreach timestamps are required so retries keep the same idempotency key.
-- NOT VERIFIED — The extended Chrome browser fixture includes saved-draft-to-sent UI coverage but remains unverified. A run with installed branded Chrome 159.0.8154.113 skipped because that build did not load the unpacked extension; no Chrome for Testing build is available. No Google OAuth/live Sheet, live Meta, or actual 8 GB Mac Neo + Chrome test was performed.
+- NOT VERIFIED AT THAT CHECKPOINT — The extended Chrome browser fixture included saved-draft-to-sent UI coverage but had not passed in a browser; branded Chrome 159.0.8154.113 skipped because it did not load the unpacked extension. The later successful CFT run is recorded above. No Google OAuth/live Sheet, live Meta, or actual 8 GB Mac Neo + Chrome test was performed.
 
 ## Latest continuation — 2026-12-24, read-only Sheets connection check
 
