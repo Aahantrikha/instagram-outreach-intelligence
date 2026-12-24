@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Google/Meta local configuration readiness
+
+- CHECK — Read only configuration booleans from the ignored local `backend/.env`; no values were printed. Google OAuth Desktop client, Sheet ID, and extension ID are not configured. The protected local Google refresh-token file is absent. Meta webhook secrets and Business Discovery token are not configured.
+- CONSEQUENCE — Google authorization and live Sheet creation/writeback cannot be attempted from this checkout yet; live Meta calls cannot be attempted. The user asked to defer Neo access for now; its hardware acceptance remains deferred. No credential was created or transmitted.
+
 ## Latest continuation — 2026-12-24, credential tracking check
 
 - PASS — Checked the current local/pushed branch without reading credential values: `backend/.env` is ignored and untracked, no matching credential file is tracked, and Git history contains no `backend/.env` path. Local branch and `origin/codex/instagram-outreach-crm` are synchronized.
