@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, official Meta Business Discovery contract
+
+- PASS — Checked the current official Meta endpoint reference against `backend/sheets-crm.js`: the request is made on the app user's professional Instagram ID and names the target username inside `business_discovery`. The endpoint reference says it is available with Instagram API with Facebook Login, targets Business or Creator accounts, and requires a Facebook User token with `instagram_basic`, `instagram_manage_insights`, and `pages_read_engagement`; Business Manager Page roles require `ads_read` or `ads_management`. [Meta Business Discovery endpoint reference](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/business_discovery)
+- PASS — The official overview's current example uses Graph API v27 and requests `followers_count` and `media_count`, matching the local enrichment's version and supported metric choices. It separately lists Unified Login, while the endpoint-specific reference lists Facebook Login; code remains on the endpoint-specific documented path. [Meta Business Discovery overview](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery)
+- NOT VERIFIED — This was a documentation check only. No Meta credentials, account access, or API request was used. It does not establish permission approval or live enrichment behavior for the user's account.
+
 ## Latest continuation — 2026-12-24, Instagram CRM workflow acceptance recheck
 
 - PASS — Reviewed coverage for prospect capture, available profile fields and follower-count provenance, manual outreach tracking, stable retry handling, and persistence to CRM spreadsheet tabs. These are local synthetic tests, not a real spreadsheet write.
