@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, stable local extension origin
+
+Added a stable public Manifest V3 key so the extension ID no longer depends on its checkout path. Added a regression test that parses the SPKI key, derives Chrome's 32-character ID, and matches it against `.env.example` (1/1 passed). Configured the ignored local `.env` with this non-secret ID. OAuth client, Sheet ID, and refresh token remain absent. The handoff now warns an older unpacked installation must be reloaded after the ID change.
+
 ## Latest continuation — 2026-12-24, safer Google OAuth setup choice
 
 Updated the Mac handoff and deployment checklist to recommend Google Auth Platform Personal mode for this single-user CRM, explain its one-way mode choice and owner-only authorization, and distinguish External/Testing's seven-day refresh-token expiry. This reduces the chance the user chooses an unsuitable audience mode while configuring the Google OAuth client. No Google account or credentials were used; local settings are still unconfigured.

@@ -3,6 +3,7 @@
   "name": "Outreach Lead Logger",
   "version": "0.1.0",
   "description": "Confirm and log a visible Instagram profile to your local spreadsheet CRM.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtcYI7BCwKU6kE6WVUZEGKcqKlJy9pjqWjgFXXFxnD5mEFYl6H1hvDFl4+/HiPnNBn9Hj4Ip8zh0VYKDjO/kX9i2PPs6kHJeyu2+K3cIn7a2RsnLjDc9458Et7fRlezrdY4ZU2eJw+Pphr7haaV4xsD/tbE8w9W65jMtvnl7fe7dd7YGkt3RrXzA9aalhYu+BR8/Adv9uXjs18SXqrSerJk6h+gicZ71AOZ/Lef3hC6uQ9kmeIxJ8EaCAXExqx4uYPXOpn0Xv8vxE/Z1jaEJ0nHscFIYBy2InriEiulhS/Z7BQ9/h8vqMq8nb8fgh7IqpVrpL8YE6gmIG3+SMAMptEwIDAQAB",
   "permissions": ["activeTab", "storage"],
   "host_permissions": ["http://localhost:5678/*", "http://127.0.0.1:5678/*", "http://localhost:8789/*", "http://127.0.0.1:8789/*"],
   "action": { "default_popup": "popup.html", "default_title": "Log Instagram lead" }

@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, stable extension origin setup
+
+- FIX — Added a stable public Manifest V3 key and prefilled its derived extension ID in `.env.example`. The ignored local `.env` now has the same non-secret ID. This removes the path-dependent ID setup and provides a stable extension origin for the loopback CRM.
+- PASS — Added a test that parses the public SPKI key, derives the Chrome ID, validates its format, and compares it with the example config: 1/1.
+- LIMIT — An existing Chrome headless load attempt did not expose the `chrome://extensions` page, so it did not independently confirm the ID in Chrome. Its temporary profile was removed after the process exited. If a prior unpacked version used a path-generated ID, the user must remove/reload it. No Google OAuth client, Sheet ID, or refresh token is configured.
+
 ## Latest continuation — 2026-12-24, Google single-user OAuth mode guidance
 
 - PASS — Refreshed the Google Cloud setup instructions from its current official docs. For this one-user CRM, Personal mode is the best fit when the same owner account will authorize it: Google says it avoids OAuth verification and External/Testing's seven-day refresh-token expiry, but the mode cannot later be switched to External/Internal. The handoff/checklist now state this tradeoff before client creation. [Google Auth Platform Personal mode](https://support.google.com/cloud/answer/15544987?hl=en)
@@ -7,7 +13,7 @@
 
 ## Latest continuation — 2026-12-24, Google/Meta local configuration readiness
 
-- CHECK — Read only configuration booleans from the ignored local `backend/.env`; no values were printed. Google OAuth Desktop client, Sheet ID, and extension ID are not configured. The protected local Google refresh-token file is absent. Meta webhook secrets and Business Discovery token are not configured.
+- CHECK — Read only configuration booleans from the ignored local `backend/.env`; no values were printed. Google OAuth Desktop client and Sheet ID are not configured. The protected local Google refresh-token file is absent. Meta webhook secrets and Business Discovery token are not configured. Since this check, a stable non-secret extension ID has been configured locally; see the newer setup entry above.
 - CONSEQUENCE — Google authorization and live Sheet creation/writeback cannot be attempted from this checkout yet; live Meta calls cannot be attempted. The user asked to defer Neo access for now; its hardware acceptance remains deferred. No credential was created or transmitted.
 
 ## Latest continuation — 2026-12-24, credential tracking check
