@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, credential tracking check
+
+- PASS — Checked the current local/pushed branch without reading credential values: `backend/.env` is ignored and untracked, no matching credential file is tracked, and Git history contains no `backend/.env` path. Local branch and `origin/codex/instagram-outreach-crm` are synchronized.
+- LIMIT — This verifies repository tracking and history only. It does not assert whether a private local `.env` exists or whether its values are configured.
+
 ## Latest continuation — 2026-12-24, Google Sheets OAuth scope contract
 
 - PASS — Checked `backend/google-oauth.js`'s `drive.file` scope against current Google documentation. Google lists `drive.file` as the recommended Sheets scope, and `spreadsheets.create` explicitly accepts it. This fits the selected path where the app creates its own new CRM spreadsheet and then uses that file. [Google Sheets API scopes](https://developers.google.com/workspace/sheets/api/scopes?hl=en) · [spreadsheets.create authorization scopes](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/create?apix=true)
