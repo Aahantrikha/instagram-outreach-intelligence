@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Google single-user OAuth mode guidance
+
+- PASS — Refreshed the Google Cloud setup instructions from its current official docs. For this one-user CRM, Personal mode is the best fit when the same owner account will authorize it: Google says it avoids OAuth verification and External/Testing's seven-day refresh-token expiry, but the mode cannot later be switched to External/Internal. The handoff/checklist now state this tradeoff before client creation. [Google Auth Platform Personal mode](https://support.google.com/cloud/answer/15544987?hl=en)
+- LIMIT — This improves setup guidance only. A Google Cloud account/project and client still need to be created; local OAuth settings remain absent, and no authorization or Sheet request was made.
+
 ## Latest continuation — 2026-12-24, Google/Meta local configuration readiness
 
 - CHECK — Read only configuration booleans from the ignored local `backend/.env`; no values were printed. Google OAuth Desktop client, Sheet ID, and extension ID are not configured. The protected local Google refresh-token file is absent. Meta webhook secrets and Business Discovery token are not configured.

@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, safer Google OAuth setup choice
+
+Updated the Mac handoff and deployment checklist to recommend Google Auth Platform Personal mode for this single-user CRM, explain its one-way mode choice and owner-only authorization, and distinguish External/Testing's seven-day refresh-token expiry. This reduces the chance the user chooses an unsuitable audience mode while configuring the Google OAuth client. No Google account or credentials were used; local settings are still unconfigured.
+
 ## Latest continuation — 2026-12-24, current integration readiness
 
 Following the user's direction to set aside Neo access, checked local integration readiness without printing secret values: `.env` has no configured Google OAuth client, Sheet ID, extension ID, or Meta token/secrets, and the separate Google refresh-token file is absent. No live integration can run until the Google Desktop client and extension ID are entered locally; Meta access needs separate authorization. The exact state is recorded at the top of `TEST_REPORT.md`.

@@ -5,7 +5,7 @@ Use this checklist for a staged local CRM setup. The repository has not been con
 ## 1. Prepare Google Sheets
 
 - [ ] Install Node.js 20.19–24.x and Chrome/Chromium with Manifest V3 support. n8n is not required.
-- [ ] In Google Cloud, enable Google Sheets API and create an OAuth Desktop client.
+- [ ] In Google Cloud Console, select/create the project and enable Google Sheets API. For this single-user CRM, prefer **Personal mode** and authorize with the same Google account that creates the app. Google says Personal mode is owner-only, avoids OAuth verification and the seven-day testing-token expiry, and cannot later be switched to External/Internal. Then create a **Desktop app** client. If using External/Testing instead, add the account as a test user and expect the refresh token to expire after seven days. See Google's [Desktop OAuth guide](https://developers.google.com/identity/protocols/oauth2/native-app) and [Personal mode setup and limitations](https://support.google.com/cloud/answer/15544987?hl=en).
 - [ ] Create the private config with `umask 077 && cp backend/.env.example backend/.env`. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` from the OAuth Desktop client. In Chrome, open `chrome://extensions`, enable Developer mode, load the unpacked `extension/` folder, and copy the extension's displayed ID into `CRM_EXTENSION_ID`. Do not paste any secret into chat or commit `.env`.
 - [ ] Run `node backend/authorize-google.cjs` and finish Google sign-in in the system browser.
 - [ ] Run `node backend/create-workbook.cjs`. Confirm it creates the requested CRM spreadsheet with project tabs, headers only, and UTC timezone.
