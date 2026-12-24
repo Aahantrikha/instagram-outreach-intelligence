@@ -1,5 +1,87 @@
 # Test report
 
+## Latest continuation — 2026-12-24, read-only Sheets connection check
+
+- PASS — Current `node --test tests/*.test.cjs`: 123 tests, 122 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. No browser software was installed. The focused Google Sheets and Sheets CRM tests passed 18/18.
+- PASS — New fake-HTTP integration runs `createSheetsCRM.checkConnection()` through `GoogleSheetsClient`: it verifies the exact Leads header range, synthetic bearer authorization, GET-only behavior, and no request body. No Google endpoint was contacted.
+- PASS — Authenticated `/api/status` route checks the exact Leads header with one read-only Sheets range; fake integrations verify popup-visible status shape, bearer/extension-origin gates, safe errors, and no writes.
+- PASS — Explicit OPTIONS preflight for the authenticated status GET allows only the configured extension origin, `X-Outreach-Token`, and loopback network access; focused CRM boundary tests passed 31/31.
+- PASS — Current offline 250-lead benchmark: 696 ms, 82.5 MB peak Node RSS, p95 4.29 ms on Darwin arm64, 32 GB MacBook Pro. Synthetic in-memory Sheets only.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; `git diff --check` passes.
+- NOT VERIFIED — No Google OAuth/real Sheet, no live Meta access/delivery, and no combined Chrome + live Sheet measurement on the 8 GB Mac Neo. Current `.env` has only placeholders. No credentials or real business data were used.
+- GAP — The previous Chrome-for-Testing 120/120 full run predates the new `/api/status` route. Its route and popup behavior now pass fake-backed HTTP/unit coverage; updated browser E2E still needs a Chrome for Testing build.
+
+## Earlier continuation — 2026-12-23, direct CRM browser acceptance
+
+- PASS — Chrome for Testing 159.0.8154.112 macOS ARM64, isolated throwaway profile: the popup writes to the actual direct CRM HTTP server backed by in-memory Sheets. A seeded lead keeps its stable ID through a synthetic failed write and retry; the retry persists one draft with no sent text. Duplicate-click suppression and loopback CORS are verified.
+- PASS — Chrome-enabled `node --test tests/*.test.cjs` on Node v26.15.0 and Node v24.24.0: 120 passed, 0 failed, 0 skipped on each runtime. Direct CRM E2E also checks popup health probe before lead save. The E2E harness grants `loopback-network` through DevTools and asserts the granted state; normal-profile interactive permission and toolbar-click behavior are not covered. Popup regression coverage confirms an explicit denial gives recovery instructions without clearing form data.
+- PASS — Node v24.24.0 offline baseline: 250 leads/1,000 history rows in 552 ms, 143.7 MB peak RSS, p50/p95 2.14/3.40 ms on this 32 GB MacBook Pro.
+- PASS — Node v24.24.0 constrained stress: `NODE_OPTIONS=--max-old-space-size=128`, 1,000 leads/4,000 history rows in 9,384 ms, 271.3 MB peak process RSS, p50/p95 6.72/22.03 ms; V8 heap limit 320 MiB. Standalone Node-only synthetic workload, not Chrome + live Sheets + 8 GB Mac Neo acceptance.
+- PASS — Full Chrome-enabled Node v24.24.0 suite under `NODE_OPTIONS=--max-old-space-size=128` with `--test-concurrency=1`: 120 passed, 0 failed, 0 skipped. This caps Node V8 old-space only; Chrome and macOS were not capped, and this was still the 32 GB host.
+- PASS — Ran `node backend/authorize-google.cjs` and `node backend/create-workbook.cjs` with the current template-only `.env`: both exit before browser launch or credential reads with the clear OAuth-configuration message. `backend/.env` is mode 0600 and ignored by Git; it contains no OAuth secrets.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; `git diff --check` clean.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; listed shell syntax checks and `git diff --check`.
+- PASS — Offline 250-lead CRM benchmark: 598 ms, 83.9 MB peak Node RSS on a 32 GB MacBook Pro. This does not represent an 8 GB Mac Neo + Chrome + live Sheet workload.
+- PASS — Node v24.24.0 offline benchmark: 250 leads/1,000 history rows, 540 ms, 143.0 MB peak RSS, p50/p95 2.08/3.27 ms; 1,000 leads/4,000 history rows, 6,468 ms, 272.5 MB peak RSS, p50/p95 6.46/11.76 ms. Both ran on a 32 GB MacBook Pro with in-memory Sheets, without Chrome or external APIs.
+- PASS — Constrained-heap Node 26.15.0 benchmark: `NODE_OPTIONS=--max-old-space-size=128 node scripts/benchmark-local-crm.cjs 1000`; 1,000 leads/4,000 history rows, 6,802 ms, 154.7 MB process peak RSS, 12.86 ms p95. The benchmark reports V8 heap limit as 234,881,024 bytes (224 MiB); V8 includes spaces beyond the configured old-space amount. Synthetic Node-only run on a 32 GB MacBook Pro.
+- NOT RUN — No live Google OAuth/Sheet, Meta app token or callback, or actual target Mac Neo session.
+
+## 2026-12-23 — endpoint allowlist and integration gate audit (superseded below)
+
+- PASS — `node --test tests/*.test.cjs`: 113 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset.
+- PASS — Direct CRM endpoint allowlist covers `/api/leads` and `/api/enrich`; unsafe schemes, hosts, ports, and query strings remain rejected.
+- PASS — `git diff --check`.
+- NOT RUN — The local `.env` has no Google or Meta credentials/IDs. No live Sheet, Meta lookup, callback, or 8 GB Mac Neo test was possible.
+
+## 2026-12-23 — context-aware direct CRM continuation
+
+- PASS — Full `node --test tests/*.test.cjs`: 107 passed, 0 failed, 1 skipped. The skipped test is the Chrome for Testing popup E2E because `CHROME_FOR_TESTING_PATH` is unset.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; syntax checks for the direct Meta, CRM, and write-queue modules; `git diff --check`.
+- PASS — Representative direct context draft matches the n8n personalization source exactly for profile, conversation history, sent outreach, and configuration inputs. Direct tests also cover date ambiguity, unsupported settings, no-question behavior, and deterministic fallback.
+- PASS — Shared write queue serializes lead and Meta mutation tasks and recovers after a rejected task. The 1,000-event Meta batch stays within 100-range Sheets request batches.
+- PASS, synthetic only — `/usr/bin/time -l node --test tests/meta-sheets-crm.test.cjs`: maximum RSS 68,878,336 bytes (~65.7 MiB) on an Apple M1 Max with 32 GiB. This is not an 8 GB Mac Neo measurement or a live Google API run.
+- NOT RUN — No live Google OAuth/Sheet, Meta secrets/callback, public HTTPS proxy, or target 8 GB hardware. Optional official Business Discovery enrichment remains on n8n.
+
+## 2026-12-23 — profile enrichment popup integration
+
+- PASS — Popup synthetic tests validate the caller account ID, require the local API endpoint and session token, call `/api/enrich`, and reuse the same request ID after a failed response.
+- PASS — Local profile enrichment validation, supported-field normalization, provenance/history writes, conflict rejection, Meta error handling, and authenticated API route tests pass.
+- PASS — Full `node --test tests/*.test.cjs`: 112 passed, 0 failed, 1 skipped; `git diff --check` passed.
+- NOT RUN — No Meta bearer token or Google OAuth/Sheet is configured, so this path has not been exercised against Meta or real Sheets.
+
+## 2026-12-15 — direct Meta-to-Sheets continuation
+
+- PASS — `node --test tests/*.test.cjs`: 101 passed, 0 failed, 1 skipped. The skipped case is the Chrome for Testing popup E2E because `CHROME_FOR_TESTING_PATH` is unset.
+- PASS — Signed Meta callback → normalized messages/read receipt → local Sheets CRM processor → fake Sheets API integration. Also covers verified callback challenge, HMAC rejection, exact identity and reply linkage, review-only draft creation, retry preservation, negative/opt-out suppression, formula safety, and receipt dedupe.
+- PASS — 1,000-event synthetic batch persisted with at most 100 ranges per Sheets batch. `/usr/bin/time -l node --test tests/meta-sheets-crm.test.cjs` measured 73,121,792 bytes maximum RSS (~70 MiB) on the Apple M1 Max with 32 GiB RAM; this is not the requested 8 GB Mac Neo measurement.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; Node backend syntax checks and `git diff --check` passed.
+- PASS — Direct context-aware draft output matches the n8n source for a representative configuration/contact-history fixture; additional direct helper tests cover strict/stale dates, unsupported settings, approved offer handling, and one-question policy.
+- NOT RUN — No live Google OAuth/Sheet, Meta secrets, public HTTPS proxy, or Meta delivery. Official-API profile enrichment remains an optional n8n workflow and was not ported in this continuation.
+
+## 2026-12-15 — direct Sheets CRM prototype
+
+- PASS — Focused OAuth, Google Sheets transport, workbook creation, lead-store, local HTTP security, config storage, extension endpoint, and HTTP-to-mock-Sheets integration tests: 41/41.
+- PASS — Full `node --test tests/*.test.cjs`: 95 passed, 0 failed, 1 skipped. The Chrome for Testing popup E2E skipped because `CHROME_FOR_TESTING_PATH` is not configured.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions. `bash -n` across existing shell scripts and all new backend JS/CJS syntax checks passed. `git diff --check` passed.
+- PASS, synthetic only — `time -l node --test tests/local-crm-integration.test.cjs`: one end-to-end local HTTP-to-mock-sheet test passed, max RSS 74,629,120 bytes (about 71 MiB). Host is an Apple M1 Max with 32 GiB; this is not an 8 GB Mac Neo benchmark.
+- NOT RUN — No Google OAuth client, real Google Sheet, or API grant was configured. The Google Drive connector is disabled by admin and Chrome computer-use access was denied. No real spreadsheet was created or changed. User requested a new CRM Sheet; `backend/create-workbook.cjs` is ready for the user's local OAuth setup.
+- NOT RUN — The new direct service does not yet ingest Meta webhooks. Existing message, read-receipt, and profile-enrichment processing remains on n8n. Live Meta credentials/callback, dashboard formulas in Google, and target-device acceptance remain outstanding.
+
+## 2026-12-15 — direct Meta event continuation
+
+- PASS — Focused direct and legacy Meta transport/store checks passed. Coverage includes exact identity mapping, review-only draft creation/retry, reviewed-field preservation, opt-out suppression, opaque read-receipt dedupe, exact sent MID linkage and latency, formula escaping after classification, raw-body HMAC verification, and direct relay callback verification.
+- PASS — Formula-leading Meta text is classified raw and escaped only at the Sheets write boundary, matching the intended classification/write order.
+- NOT RUN — No Google OAuth, live workbook, Meta app secrets, public HTTPS callback/proxy, or 8 GB Mac Neo was available. The local direct Meta implementation has not been exercised against a real Google Sheets API. Context-aware draft parity and optional official-API profile enrichment remain open.
+
+## 2026-12-15 — macOS checkout and export reproducibility
+
+- FINDING / FIXED — Initial local run found three Profile Enrichment test failures: source files were LF while `profile-enrichment.json` embedded those same n8n Code-node sources with CRLF. The Lead Intake, Meta Message Events, and Profile Enrichment builders now normalize CRLF to LF before embedding source. Regenerated the affected Lead Intake and Profile Enrichment exports. A structural comparison against `HEAD` after newline normalization confirms their only content change is embedded CRLF-to-LF conversion.
+- PASS — On macOS arm64, Node 26.15.0, `CHROME_FOR_TESTING_PATH` set to Chrome for Testing 159.0.8154.59: `node --test tests/*.test.cjs`, 68 passed, 0 failed, 0 skipped. This includes the isolated Chrome popup-to-loopback mock E2E and the 24-case deterministic classifier fixture.
+- PASS — `sh tests/ops-safety.sh`: 6 assertions; `bash -n scripts/start-n8n.sh scripts/backup-n8n.sh scripts/assert-loopback-listener.sh`: passed.
+- LIMIT — Host was an Apple M1 Max MacBook Pro with 32 GiB RAM, not an 8 GB device. Node 26.15.0 is outside the documented Node 20.19–24.x runtime range for n8n. PowerShell/Windows operations were not run on this Mac. No target n8n instance, credentialed Sheets write, Meta authorization, or business data was used.
+- PASS — Downloaded official Node.js v24.24.0 for macOS arm64 to task-scoped temporary storage and verified SHA-256 against the official release manifest before use. Full suite with the same isolated Chrome for Testing browser: 68/68 passed, 0 failed, 0 skipped. This verifies the project's local test surface under a supported n8n Node major, not a live n8n runtime integration.
+- PASS — Re-ran Lead Intake, Meta Message Events, and Profile Enrichment workflow builders; a binary diff hash check confirmed the second build produced no additional changes. `git diff --check` passed.
+
 ## 2026-12-15 — reporting zero-source regression
 
 - PASS — `node --test tests/reporting-setup.test.cjs tests/reporting.test.cjs`: 2/2 passed. Added coverage for empty-filter guards, source-specific stable IDs, missing-ID events, and weekly current-status snapshots limited to the acquisition week.
@@ -140,3 +222,18 @@
 - PASS — Re-ran the Windows and Git Bash operations suites after the concurrency review; 15 and 6 assertions passed respectively. These static checks confirm the launchers retain the dedicated-instance production concurrency limit, but they do not test target n8n scheduling or atomicity in Google Sheets.
 - INCOMPLETE — First unconfigured Node invocation ran 67 tests and skipped the CFT browser case because `CHROME_FOR_TESTING_PATH` was not set. It was followed by the complete Chrome-enabled run above. First shell attempt used `bash` from PowerShell where it was not on PATH; reran successfully using `C:\Program Files\Git\bin\bash.exe`.
 - NOT VERIFIED — Direct Google Sheets writes/initializer, live Meta delivery, target runtime, native macOS, 8 GB hardware, physical toolbar activation, and human client acceptance.
+## Continuation — 2026-12-23
+
+- PASS — `node --test tests/*.test.cjs`: 114 passed, 0 failed, 1 skipped because no Chrome for Testing executable path was configured. Added coverage that a biography-only Meta result creates an EnrichmentHistory record and replay does not call Meta again.
+- PASS — `git diff --check`.
+- BLOCKED — `node backend/create-workbook.cjs` reports: `Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in backend/.env first`. No live Google authorization or Sheet creation occurred.
+- NOT VERIFIED — Actual Google API writes, live Meta access, native Mac behavior, and an 8 GB Mac Neo resource benchmark.
+- PASS — Native macOS shell checks on Darwin arm64: `sh tests/ops-safety.sh` passed 6 assertions; `bash -n` passed for the listed start/backup/listener scripts. Host was a 32 GB MacBook Pro (not the target 8 GB Mac Neo), Node v26.15.0 (outside the documented Node 20.19–24.x support range). These results do not satisfy the target hardware or supported-runtime acceptance gate.
+- PASS — `node scripts/benchmark-local-crm.cjs 250` exercised the real local HTTP and CRM merge paths using isolated in-memory Sheets, without reading credentials or calling Google/Meta. It created 250 synthetic leads and 1,000 history rows in 598 ms; request latency p50 2.24 ms/p95 3.76 ms; Node RSS 15.8 MB start/83.9 MB peak. Host: Darwin arm64, 32 GB MacBook Pro, Node v26.15.0. This is not an 8 GB Mac Neo + Chrome + live Sheets acceptance run.
+- PASS — Latest full `node --test tests/*.test.cjs`: 114 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. `git diff --check` and benchmark syntax check pass.
+## Earlier continuation — 2026-12-23, Chrome for Testing E2E
+
+- PASS — Official Chrome for Testing 159.0.8154.112 macOS ARM64, isolated throwaway profile: `tests/chrome-e2e.test.cjs` passes. The synthetic extension-origin loopback probe returns HTTP 200. The UI flow verifies disabled duplicate submit, recoverable synthetic HTTP 503, exact-field retry, and that no message was sent.
+- PASS — `CHROME_FOR_TESTING_PATH=... node --test tests/*.test.cjs`: 115 passed, 0 failed, 0 skipped.
+- Fix from this run: use an explicit `127.0.0.1` endpoint and permission for deterministic IPv4 loopback, and have the test fixture answer CORS preflight only for valid extension origins. No production endpoint broadening beyond loopback was added.
+- Remaining: no live Google OAuth/Sheet, no live Meta, and no actual 8 GB Mac Neo session.

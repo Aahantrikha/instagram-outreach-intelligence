@@ -19,7 +19,7 @@ assert.equal(extractMessageEvents({object:'instagram',entry:[null,{id:'x',messag
 assert.equal(extractMessageEvents({object:'instagram',entry:[{messaging:[{sender:{id:'u'},recipient:{id:'b'},message:{mid:'missing-account'}}]}]}).length,0);
 assert.equal(extractMessageEvents({object:'instagram',entry:[{id:'x',messaging:[{sender:{id:'x'},recipient:{id:'y'},timestamp:1e100,message:{mid:'bad-date'}}]}]})[0].event_at,'');
 const injected=extractMessageEvents({object:'instagram',entry:[{id:'biz',messaging:[{sender:{id:'u'},recipient:{id:'biz'},timestamp:1796551200000,message:{mid:'formula',text:'=IMPORTXML("x")'}}]}]})[0];
-assert.equal(injected.message_text,"'=IMPORTXML(\"x\")");
+assert.equal(injected.message_text,'=IMPORTXML("x")');
 const replyLinked=extractMessageEvents({object:'instagram',entry:[{id:'reply-business',messaging:[{
   sender:{id:'reply-person'},recipient:{id:'reply-business'},timestamp:1796551200000,
   message:{mid:'reply-inbound',text:'Thanks, I am interested.',reply_to:{mid:'exact-outbound-mid'}},

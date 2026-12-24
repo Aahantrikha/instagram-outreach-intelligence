@@ -1,5 +1,25 @@
 # Official follower and post-count enrichment
 
+The local CRM exposes authenticated `POST /api/enrich` for a user-requested Business Discovery lookup. n8n is optional. The bearer token is read from `META_ACCESS_TOKEN` in the owner-only `backend/.env`; keep that token private and use an authorized Facebook User token with the permissions Meta currently requires for the account. The endpoint makes no request without a configured token.
+
+Example local CRM request:
+
+```json
+{
+  "username": "example.creator",
+  "callerInstagramAccountId": "17841400000000000",
+  "requestId": "9a51f2bb-85d9-4d51-9841-df9e24cba2ca"
+}
+```
+
+POST it to `http://127.0.0.1:8789/api/enrich` with `Content-Type: application/json` and the same `X-Outreach-Token` used by the Chrome extension. The Node service serializes enrichment writes with lead saves and Meta event writes. Graph API version defaults to `v27.0` and can be set with `META_GRAPH_VERSION`.
+
+The local path validates the username, caller account ID, and stable request ID; only enriches one matching existing lead; checks Meta's returned username; and accepts only biography, app-scoped ID, followers, and media count. It records `official_api` provenance and request-scoped MetricHistory IDs, preserves manual following/profile fields and lifecycle state, and recalculates the ratio only from known sources and valid timestamps. API/network errors never write profile data. This route has synthetic tests but has not been run with a real Meta token or Google Sheet.
+
+The optional, inactive n8n implementation remains in `workflows/profile-enrichment.json` for teams using n8n. Its historic request contract uses snake_case field names; use the local camelCase request above for `POST /api/enrich`.
+
+---
+
 `workflows/profile-enrichment.json` is a separate, inactive n8n workflow for one user-requested Instagram Business Discovery lookup. It only queries the official Meta Graph API. It does not scrape Instagram, send messages, create leads, or fill missing metrics with zero.
 
 ## Supported data and limits

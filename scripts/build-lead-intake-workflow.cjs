@@ -9,7 +9,7 @@ const node = name => {
   if (!found) throw new Error(`Missing required workflow node: ${name}`);
   return found;
 };
-const source = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').trimEnd();
+const source = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const leadSheet = node('Upsert Lead').parameters;
 const credential = { googleSheetsOAuth2Api: { name: 'Google Sheets account' } };
 

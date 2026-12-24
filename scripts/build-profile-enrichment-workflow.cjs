@@ -3,7 +3,7 @@ const path = require('node:path');
 const { applySafeExecutionSettings } = require('./workflow-safety-settings.cjs');
 
 const root = path.join(__dirname, '..');
-const code = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').trim();
+const code = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').replace(/\r\n/g, '\n').trim();
 const sheetId = { __rl: true, mode: 'list', value: 'REPLACE_WITH_GOOGLE_SHEET_ID' };
 const sheetName = value => ({ __rl: true, mode: 'name', value });
 const credential = (type, name) => ({ [type]: { name } });

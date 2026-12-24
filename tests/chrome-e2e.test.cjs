@@ -4,23 +4,52 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { test } = require('node:test');
-const { createMockN8nServer, DEFAULT_TOKEN, ENDPOINT_PATH } = require('./mock-n8n.js');
+const { SCHEMAS, createSheetsCRM } = require('../backend/sheets-crm.js');
+const { createCrmServer } = require('../backend/crm-server.js');
+const { createSerialWriteQueue } = require('../backend/write-queue.js');
 
-const MOCK_PORT = 5678;
+const CRM_PORT = 8789;
 const PROFILE_PREFIX = 'outreach-chrome-e2e-';
 const EXTENSION_DIR = path.resolve(__dirname, '..', 'extension');
 const CHROME_PATH = process.env.CHROME_FOR_TESTING_PATH || '';
 const SCREENSHOT_PATH = process.env.OUTREACH_E2E_SCREENSHOT_PATH || '';
+const API_TOKEN = 'synthetic-direct-crm-token-long-enough-for-test';
+
+function memorySheets() {
+  const tabs = Object.fromEntries(Object.entries(SCHEMAS).map(([name, headers]) => [name, [headers]]));
+  const existing = { lead_id: 'synthetic-existing-lead', username: 'previous.e2e', created_at: '2026-12-01T00:00:00.000Z' };
+  tabs.Leads.push(SCHEMAS.Leads.map(header => existing[header] ?? ''));
+  return {
+    tabs,
+    async batchGetValues(ranges) {
+      return ranges.map(range => {
+        const title = /^'(.+)'!/.exec(range)[1].replace(/''/g, "'");
+        const rows = structuredClone(tabs[title] || []);
+        return range.endsWith('!A:A') ? rows.map(row => row.slice(0, 1)) : rows;
+      });
+    },
+    async batchWriteValues(writes) {
+      for (const write of writes) {
+        const match = /^'(.+)'!A(\d+):[A-Z]+\d+$/.exec(write.range);
+        if (!match) throw new Error('Unexpected Sheets range in browser fixture');
+        const title = match[1].replace(/''/g, "'");
+        tabs[title][Number(match[2]) - 1] = structuredClone(write.values[0]);
+      }
+      return { totalUpdatedRows: writes.length };
+    },
+  };
+}
 
 class CdpClient {
   constructor(socket) {
     this.socket = socket;
     this.sequence = 0;
     this.pending = new Map();
+    this.events = [];
     socket.addEventListener('message', event => {
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
-      if (!message.id) return;
+      if (!message.id) { this.events.push(message); return; }
       const pending = this.pending.get(message.id);
       if (!pending) return;
       clearTimeout(pending.timer);
@@ -158,6 +187,9 @@ async function loadedExtensionId(cdp, profileDir) {
       return items?.find(item => item.name === 'Outreach Lead Logger' && item.id)?.id || '';
     }, 5000, 'the unpacked extension card');
     if (id) return id;
+  } catch (error) {
+    if (/Timed out waiting for the unpacked extension card/.test(error.message)) return '';
+    throw error;
   } finally {
     try { await cdp.send('Target.closeTarget', { targetId: target.targetId }); } catch {}
   }
@@ -220,7 +252,7 @@ async function closeProcess(child, timeoutMs = 5000) {
   return waitForExit(child, 5000);
 }
 
-test('Chrome for Testing loads the unpacked extension and saves a lead to the loopback mock', async t => {
+test('Chrome for Testing saves and retries a lead through the direct local CRM', async t => {
   if (process.versions.node.split('.')[0] < 22) {
     t.skip('Built-in WebSocket support requires Node.js 22 or newer.');
     return;
@@ -234,23 +266,12 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(manifest.action?.default_popup, 'popup.html', 'toolbar action is configured to open the tested popup');
 
-  const mock = createMockN8nServer({ token: DEFAULT_TOKEN, modeSequence: ['failure', 'updated'], responseDelayMs: 250 });
-  try {
-    await new Promise((resolve, reject) => {
-      mock.server.once('error', reject);
-      mock.server.listen(MOCK_PORT, '127.0.0.1', resolve);
-    });
-  } catch (error) {
-    if (error.code === 'EADDRINUSE') {
-      t.skip(`127.0.0.1:${MOCK_PORT} is occupied; left the existing service untouched.`);
-      return;
-    }
-    throw error;
-  }
-
   let chromeProcess;
   let chromeSpawned = false;
   let cdp;
+  let crmServer;
+  let sheets;
+  const requests = [];
   let profileDir;
   let profileOwned = false;
   t.after(async () => {
@@ -266,7 +287,7 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
         if (fs.existsSync(profileDir)) throw new Error('Owned Chrome test profile was not removed.');
       }
     } finally {
-      if (mock.server.listening) await new Promise(resolve => mock.server.close(resolve));
+      if (crmServer?.listening) await new Promise(resolve => crmServer.close(resolve));
     }
     if (!browserStopped) throw new Error('Chrome did not exit; preserved the isolated profile for safe cleanup.');
   });
@@ -304,8 +325,57 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
   }
   assert.match(extensionId, /^[a-p]{32}$/);
 
+  sheets = memorySheets();
+  const actualCrm = createSheetsCRM(sheets, { now: () => '2026-12-23T10:00:00.000Z' });
+  const crm = {
+    async saveLead(input) {
+      requests.push(structuredClone(input));
+      if (requests.length === 1) {
+        await delay(250);
+        throw new Error('Synthetic transient Sheets failure');
+      }
+      await delay(250);
+      return actualCrm.saveLead(input);
+    },
+    readTabs: () => actualCrm.readTabs(),
+  };
+  crmServer = createCrmServer({ crm, token: API_TOKEN, extensionId, enqueueWrite: createSerialWriteQueue() });
+  try {
+    await new Promise((resolve, reject) => {
+      crmServer.once('error', reject);
+      crmServer.listen(CRM_PORT, '127.0.0.1', resolve);
+    });
+  } catch (error) {
+    if (error.code === 'EADDRINUSE') {
+      t.skip(`127.0.0.1:${CRM_PORT} is occupied; left the existing service untouched.`);
+      return;
+    }
+    throw error;
+  }
+  const crmPort = CRM_PORT;
+  const observedRequests = [];
+  crmServer.on('request', (req, res) => {
+    const observed = { method: req.method, path: req.url, origin: req.headers.origin || '', status: 0, finished: false, responseHeaders: {} };
+    observedRequests.push(observed);
+    res.on('finish', () => {
+      observed.status = res.statusCode;
+      observed.finished = true;
+      observed.responseHeaders = Object.fromEntries(Object.entries(res.getHeaders()).filter(([name]) => name.startsWith('access-control-')));
+    });
+  });
   const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+  try {
+    await cdp.send('Browser.setPermission', { permission: { name: 'loopback-network' }, setting: 'granted', origin: `chrome-extension://${extensionId}` });
+    t.diagnostic('Granted Chrome local-network access to the isolated extension origin for this synthetic test.');
+  } catch (error) {
+    t.diagnostic(`Chrome local-network permission override unavailable: ${error.message}`);
+  }
   const page = await attachPage(cdp, popupUrl);
+  await cdp.send('Network.enable', {}, page.sessionId);
+  assert.equal(await evaluate(cdp, page.sessionId, "navigator.permissions.query({name:'loopback-network'}).then(permission=>permission.state)"), 'granted', 'isolated browser grants the extension local CRM access');
+  t.diagnostic(`Direct CRM listener on 127.0.0.1:${crmPort}; extension ID matched its CORS origin.`);
+  t.diagnostic(`Extension CRM permission check: ${await evaluate(cdp, page.sessionId, `JSON.stringify({hosts:chrome.runtime.getManifest().host_permissions, allowed:OutreachN8nEndpoint.isAllowedCrmEndpoint('http://127.0.0.1:${crmPort}/api/leads')})`)}`);
+  t.diagnostic(`Granted host permissions: ${await evaluate(cdp, page.sessionId, `chrome.permissions.getAll().then(p=>JSON.stringify(p))`)}`);
   const setupScript = `(() => {
     const set = (id, value) => {
       const element = document.getElementById(id);
@@ -314,8 +384,8 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    set('endpoint', 'http://localhost:${MOCK_PORT}${ENDPOINT_PATH}');
-    set('token', '${DEFAULT_TOKEN}');
+    set('endpoint', 'http://127.0.0.1:${crmPort}/api/leads');
+    set('token', '${API_TOKEN}');
     set('username', '@E2E.Lead');
     set('previous-username', 'previous.e2e');
     document.getElementById('username-change-confirmed').checked = true;
@@ -332,7 +402,14 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
     set('is-verified', 'true');
     return true;
   })()`;
+  t.diagnostic('Populating the local CRM endpoint and synthetic lead fields.');
   assert.equal(await evaluate(cdp, page.sessionId, setupScript), true, 'synthetic lead fields are displayed before submission');
+  await evaluate(cdp, page.sessionId, 'document.getElementById("check-connection").click()');
+  const connectionStatus = await waitFor(async () => {
+    const text = await evaluate(cdp, page.sessionId, 'document.getElementById("status")?.textContent || ""');
+    return text.includes('Local CRM is reachable.') ? text : '';
+  }, 5000, 'the direct CRM health-check status');
+  assert.equal(connectionStatus, `Google Sheets connection works. Verified the Leads header (${SCHEMAS.Leads.length} columns).`);
   if (SCREENSHOT_PATH) {
     await evaluate(cdp, page.sessionId, 'document.querySelectorAll("details")[1].open = true');
     const metrics = await cdp.send('Page.getLayoutMetrics', {}, page.sessionId);
@@ -356,14 +433,18 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
     save.click();
     return disabledDuringRequest;
   })()`;
-  assert.equal(await evaluate(cdp, page.sessionId, submitScript), true, 'save is disabled immediately while n8n responds');
-  await waitFor(() => mock.requests.length === 1, 5000, 'the first fixture submission');
-  assert.equal(mock.requests.length, 1, 'a repeat click while pending sends only one request');
+  assert.equal(await evaluate(cdp, page.sessionId, submitScript), true, 'save is disabled immediately while the local CRM responds');
+  const firstStatus = await waitFor(async () => {
+    const text = await evaluate(cdp, page.sessionId, 'document.getElementById("status")?.textContent || ""');
+    return text && text !== 'Saving…' ? text : '';
+  }, 10000, `the first CRM response; popup state ${await evaluate(cdp, page.sessionId, 'JSON.stringify({status:document.getElementById("status")?.textContent, endpoint:document.getElementById("endpoint")?.value, disabled:document.getElementById("save")?.disabled})')}; server requests ${JSON.stringify(observedRequests)}; network ${JSON.stringify(cdp.events.filter(event => event.method?.startsWith('Network.')).slice(-12).map(({method,params})=>({method,url:params?.request?.url,requestMethod:params?.request?.method,error:params?.errorText,status:params?.response?.status})))}`);
+  assert.equal(requests.length, 1, `the first request reached the local CRM (popup status: ${firstStatus})`);
+  assert.equal(requests.length, 1, 'a repeat click while pending sends only one request');
   const failureStatus = await waitFor(async () => {
     const text = await evaluate(cdp, page.sessionId, 'document.getElementById("status")?.textContent || ""');
     return text.startsWith('Could not save:') ? text : '';
   }, 10000, 'the recoverable failure status');
-  assert.match(failureStatus, /HTTP 503.*entries are still here.*retry/i);
+  assert.match(failureStatus, /Could not save.*entries are still here.*retry/i);
   assert.equal(await evaluate(cdp, page.sessionId, 'document.getElementById("username").value'), '@E2E.Lead', 'failed save preserves the exact user-entered username for review/retry');
   assert.equal(await evaluate(cdp, page.sessionId, 'document.getElementById("initial-draft").value'), 'Hello from a saved draft; this must not be sent.');
   assert.equal(await evaluate(cdp, page.sessionId, 'document.getElementById("save").disabled'), false);
@@ -373,9 +454,9 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
     return text && text !== 'Saving…' ? text : '';
   }, 10000, 'the extension success status');
   assert.equal(status, 'Lead updated.');
-  assert.equal(mock.requests.length, 2, 'the explicit retry sends once after the failed attempt');
-  const captured = mock.requests[0];
-  const retried = mock.requests[1];
+  assert.equal(requests.length, 2, 'the explicit retry sends once after the failed attempt');
+  const captured = requests[0];
+  const retried = requests[1];
   for (const field of ['username','previousUsername','usernameChangeConfirmed','displayName','notes','cohort','initialDraft','followers','following','metricsSource','bio','postCount','instagramAccountId','accountType','isVerified','capturedAt','profileCapturedAt']) assert.equal(retried[field], captured[field], `retry preserves ${field}`);
   assert.deepEqual(Object.keys(captured).sort(), ['capturedAt','cohort','displayName','following','followers','initialDraft','metricsSource','notes','username','previousUsername','usernameChangeConfirmed','bio','postCount','instagramAccountId','accountType','isVerified','profileCapturedAt'].sort());
   assert.equal(captured.username, 'e2e.lead');
@@ -395,5 +476,12 @@ test('Chrome for Testing loads the unpacked extension and saves a lead to the lo
   assert.equal(captured.isVerified, true);
   assert.equal(new Date(captured.profileCapturedAt).toISOString(), captured.profileCapturedAt);
   assert.equal(new Date(captured.capturedAt).toISOString(), captured.capturedAt);
-  assert.deepEqual(mock.sentMessages, [], 'Chrome E2E logged a draft and sent no messages');
+  const savedLead = Object.fromEntries(SCHEMAS.Leads.map((header, index) => [header, sheets.tabs.Leads[1][index]]));
+  assert.equal(savedLead.username, 'e2e.lead');
+  assert.equal(savedLead.lead_id, 'synthetic-existing-lead');
+  assert.equal(sheets.tabs.OutreachHistory.length, 2, 'the initial outreach is saved as one history event');
+  const draft = Object.fromEntries(SCHEMAS.OutreachHistory.map((header, index) => [header, sheets.tabs.OutreachHistory[1][index]]));
+  assert.equal(draft.event_type, 'draft_created');
+  assert.equal(draft.draft_text, 'Hello from a saved draft; this must not be sent.');
+  assert.equal(draft.sent_text, '', 'Chrome E2E saved a draft and sent no messages');
 });

@@ -1,34 +1,29 @@
 # Local Chrome extension E2E fixture
 
-These checks use only a local mock endpoint. They do not run n8n, write Google Sheets, or contact Instagram or Meta.
+The automated browser test launches the unpacked extension and connects it to the actual local CRM HTTP server backed by isolated in-memory Sheets. It does not call Google, n8n, Instagram, or Meta.
 
-## Automated popup-to-endpoint test
+## Automated popup-to-CRM test
 
-The repeatable browser test requires Node.js 22 or newer and an official [Chrome for Testing build](https://googlechromelabs.github.io/chrome-for-testing/). Regular branded Chrome is not used because current branded builds ignore the command-line flags for loading unpacked extensions.
+The test requires Node.js 22 or newer and an official [Chrome for Testing build](https://googlechromelabs.github.io/chrome-for-testing/). Regular branded Chrome is not used. Set `CHROME_FOR_TESTING_PATH` and run:
 
-Set `CHROME_FOR_TESTING_PATH` to the Chrome for Testing executable, then run:
-
-```powershell
-$env:CHROME_FOR_TESTING_PATH = 'C:\path\to\chrome-win64\chrome.exe'
-node --test tests/chrome-e2e.test.cjs
+```sh
+CHROME_FOR_TESTING_PATH='/path/to/Google Chrome for Testing' node --test tests/chrome-e2e.test.cjs
 ```
 
-The test starts its own in-process mock on `127.0.0.1:5678`, loads the unpacked extension in a fresh temporary Chrome profile, verifies `manifest.action.default_popup` points to `popup.html`, and opens that document directly. The mock delays the first response and returns HTTP 503, then succeeds on an explicit retry. The test verifies the save button disables immediately, a repeated click during the request adds no submission, failed submissions preserve the entered data with a retry instruction, and the retry preserves the lead/profile fields and timestamps. Profile fields in this fixture are manually entered; it verifies biography, post count, exact-text Instagram account ID, account type, verification boolean and ISO profile capture time. The payload field list and no-send behavior are also checked. The browser toolbar icon itself is not clicked, so toolbar placement and click behavior remain unverified.
+The test starts the direct CRM on `127.0.0.1:8789`, loads the extension in a fresh temporary Chrome profile, and opens the popup document directly. Chrome DevTools grants the isolated extension origin the `loopback-network` permission for the test. The popup first probes local service health, then uses a synthetic token for an authenticated read-only check of the complete Leads header. It makes no Sheet write for either connection check. The first lead write fails synthetically, then an explicit retry updates a seeded lead while preserving its stable ID and adding one unsent initial draft. The test also checks duplicate-click suppression and that no message was sent. All records stay in memory.
 
-If port 5678 is already occupied, the test skips without stopping, replacing, or displacing that process. The fixture token is `outreach-e2e-only-token`; it is not a business credential. The mock retains captured fields only in memory and does not log token or payload.
+On Chrome 142 and later, Chrome gates loopback access behind its Local Network Access permission. The automated test grants that permission through DevTools; it does not verify the first-run interactive permission prompt on a normal user profile. The user can press **Check local CRM connection** in the connection section to trigger this permission. With a local API token entered, the button also verifies Google access and the Leads schema; without a token, it confirms only local service health. Allow the extension to connect when Chrome asks. The physical toolbar click is also untested; the test opens the configured popup document directly.
 
-The project suite includes this E2E test. To run it with the other Node checks, set `CHROME_FOR_TESTING_PATH` and run `node --test tests/*.test.cjs`. Without the variable, the browser test skips.
+If port 8789 is occupied, the browser test skips without stopping or displacing the existing process. The project suite includes this E2E test; without `CHROME_FOR_TESTING_PATH`, it skips.
 
-To save a reproducible screenshot of the populated synthetic popup before submission, also set `OUTREACH_E2E_SCREENSHOT_PATH` to a PNG path and run `node --test tests/chrome-e2e.test.cjs`. The checked-in `docs/screenshots/extension-popup.png` is generated this way; it depicts the extension popup document directly, not a toolbar click or a live Instagram account.
+For a screenshot, set `OUTREACH_E2E_SCREENSHOT_PATH` to a PNG path and run the browser test. The checked-in `docs/screenshots/extension-popup.png` depicts synthetic fields in the popup document, not a live account.
 
 ![Chrome extension popup with synthetic lead fields](screenshots/extension-popup.png)
 
-## Manual mock setup
+## Manual local CRM setup
 
-1. Verify `127.0.0.1:5678` is free. Do not stop or replace an existing n8n process. If free, run `node tests/mock-n8n.js` from the project directory; the server binds only to `127.0.0.1`.
-2. Load the unpacked extension from the `extension` directory using `chrome://extensions` Developer mode.
-3. Set endpoint to `http://localhost:5678/webhook/outreach/leads-v2` and token to `outreach-e2e-only-token`.
-4. Enter a synthetic username, optional name/notes/counts, submit, and confirm “New lead saved.” Stop the mock with Ctrl+C.
-5. To inspect update or HTTP 503 UI, restart with `OUTREACH_E2E_MODE=updated node tests/mock-n8n.js` or `OUTREACH_E2E_MODE=failure node tests/mock-n8n.js`.
-
-The workflow's display-name and notes limits are 120 and 2,000 characters. Unit tests accept those boundaries and reject the next character.
+1. Start the local CRM using the setup instructions in the project README. It listens on `127.0.0.1:8789`.
+2. Load the unpacked extension from the `extension` directory through `chrome://extensions` with Developer mode enabled.
+3. Set the endpoint to `http://127.0.0.1:8789/api/leads` and enter the local CRM API token configured in `backend/.env`.
+4. Press **Check local CRM connection**. If Chrome prompts for loopback/Local Network Access, allow the extension to connect. With the API token configured, confirm the Google Sheets/Leads-header status; without a token, this checks only local service health.
+5. Submit a synthetic lead and confirm the saved status and spreadsheet rows after completing Google OAuth setup.

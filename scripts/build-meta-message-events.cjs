@@ -13,8 +13,8 @@ const node = name => {
   if (!found) throw new Error(`Missing workflow node: ${name}`);
   return found;
 };
-const source = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').trimEnd();
-const classifierSource = fs.readFileSync(path.join(root, 'extension', 'crm-logic.js'), 'utf8').trimEnd();
+const source = filename => fs.readFileSync(path.join(root, 'workflows', filename), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+const classifierSource = fs.readFileSync(path.join(root, 'extension', 'crm-logic.js'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const aggregateSource = source('meta-message-events-context-aggregate.js');
 
 node('Validate Message Events').parameters.jsCode = source('meta-message-events-validate.js');

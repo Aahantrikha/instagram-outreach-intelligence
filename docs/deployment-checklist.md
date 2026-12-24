@@ -1,8 +1,19 @@
 # Deployment checklist
 
-Use this checklist for a staged deployment. This repository has not been connected to the operator's Google or Meta accounts, and no production workflow is active.
+Use this checklist for a staged local CRM setup. The repository has not been connected to the operator's Google or Meta accounts. Keep real workflows and public callbacks disabled until the related live checks pass.
 
-## 1. Choose and secure the runtime
+## 1. Prepare Google Sheets
+
+- [ ] Install Node.js 20.19–24.x and Chrome/Chromium with Manifest V3 support. n8n is not required.
+- [ ] In Google Cloud, enable Google Sheets API and create an OAuth Desktop client.
+- [ ] Create the private config with `umask 077 && cp backend/.env.example backend/.env`. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` from the OAuth Desktop client. In Chrome, open `chrome://extensions`, enable Developer mode, load the unpacked `extension/` folder, and copy the extension's displayed ID into `CRM_EXTENSION_ID`. Do not paste any secret into chat or commit `.env`.
+- [ ] Run `node backend/authorize-google.cjs` and finish Google sign-in in the system browser.
+- [ ] Run `node backend/create-workbook.cjs`. Confirm it creates the requested CRM spreadsheet with project tabs, headers only, and UTC timezone.
+- [ ] Run `node backend/prepare-workbook.cjs` to confirm the sheet structure. Run `scripts/setup-reporting.gs` in the spreadsheet's Apps Script editor to add dashboard/report formulas.
+- [ ] For official Business Discovery enrichment, set `META_ACCESS_TOKEN` in the owner-only `backend/.env`; the popup asks for the caller's professional account ID and invokes authenticated `/api/enrich`.
+- [ ] Verify spreadsheet formula-like values are stored as text and no existing rows or edits change on retry.
+
+### Optional n8n workflow deployment
 
 - [ ] Record Windows/macOS version, Node and n8n versions, and install channel. Use an n8n version supported for the operator's organization and test every workflow against that exact version.
 - [ ] Before moving an existing n8n 2.x instance to 3.x, review and resolve **Settings → Migration Report** on the latest supported v2 release, create a protected full backup of its user data and matching encryption key, and test an isolated staging restore/upgrade first. Treat this as a one-way major migration: changing the version alone does not reverse database migrations, and v3 encryption-key rotation can make newly written credentials unreadable to v2. Rollback requires restoring the untouched pre-upgrade backup or applying an n8n-supported migration reversal where documented. Do not upgrade the existing business instance in place before staging passes and the operator approves. See the [v3 Migration Report](https://github.com/n8n-io/n8n-docs/blob/main/docs/changelog/v30-migration-tool.md), [upgrade and rollback guidance](https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/keep-n8n-running/update-n8n.md), and [encryption key rotation guidance](https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/configure-n8n/security/rotate-encryption-keys.md).
@@ -12,55 +23,39 @@ Use this checklist for a staged deployment. This repository has not been connect
 - [ ] Review execution retention on the target runtime. Workflow `none` settings do not prevent transient input persistence. On a dedicated instance, evaluate the documented no-prune cleanup policy; keep real data out of editor/manual tests.
 - [ ] Make a protected backup of the n8n user folder and encryption key before importing. Follow [operations: backup and restore](operations.md#backup-and-restore).
 
-## 2. Prepare a disposable Google spreadsheet
+## 2. Install and test the Chrome extension
 
-- [ ] Create a test spreadsheet and set its timezone to `Etc/UTC`.
-- [ ] Run `scripts/setup-reporting.gs` and confirm the canonical tabs, required aliases, headers, formulas, and zero-denominator behavior.
-- [ ] Configure a Google Sheets OAuth credential in n8n; select the same test spreadsheet and correct tab on every Sheets node.
-- [ ] Verify one new lead, duplicate refresh, metric history, message event, draft review, error row, dashboard, weekly periods, and cohorts in the resulting spreadsheet.
-- [ ] Confirm spreadsheet formula-injection strings are stored as text and all prior rows/edits remain intact.
+- [ ] In `chrome://extensions`, enable Developer mode and load the unpacked `extension/` directory if you have not already done so above.
+- [ ] Pin **Outreach Lead Logger** to the toolbar.
+- [ ] Start the local service with `node backend/start-crm.cjs`, then set the printed API token in the extension settings. Press **Check local CRM connection** before the first lead; on Chrome 142+, allow the extension loopback permission if prompted. Confirm the authenticated read-only check verifies the Google Sheet's Leads header. Keep the terminal open while using the CRM.
+- [ ] Test a new lead, duplicate refresh, confirmed username rename, manual profile values, metric history, notes/cohort, initial draft, retry after failure, and no automatic send.
+- [ ] Run `node --test tests/*.test.cjs`. Set `CHROME_FOR_TESTING_PATH` to an approved Chrome for Testing executable to include the isolated popup-to-loopback E2E case.
+- [ ] Follow [browser-e2e.md](browser-e2e.md) and verify toolbar activation in the target Chrome installation.
 
-## 3. Import and verify inactive workflows
+## 3. Optional Meta event tracking
 
-Import these exports while keeping them inactive:
+The local Node service can receive signed Meta events directly; n8n is not required. Keep the callback disabled until Meta permissions and a public HTTPS proxy are ready.
 
-- `workflows/lead-intake.json`
-- `workflows/profile-enrichment.json`
-- `workflows/meta-message-events.json`
-- `workflows/meta-read-receipts.json`
-- `workflows/error-handler.json`
+- [ ] In protected local `backend/.env`, set `META_APP_SECRET` and a long random `META_VERIFY_TOKEN`. Do not commit secrets.
+- [ ] Start `node backend/start-crm.cjs`. Confirm the relay listens only on `127.0.0.1:8788`.
+- [ ] Put only `/meta/instagram` behind a narrowly scoped HTTPS reverse proxy with request/IP rate limits, body/time limits, and raw request-body preservation. Confirm `X-Hub-Signature-256` reaches the relay unchanged. Do not add HTTP Basic authentication that Meta cannot satisfy; redact `hub.verify_token` from proxy logs.
+- [ ] Configure the same HTTPS callback and verify token in Meta. Subscribe only the authorized professional account to the required message and read events.
+- [ ] Using a test account and spreadsheet, verify message/read receipt writes, exact account/user identity mapping, exact reply MID linkage, retries, reviewed-field preservation, opt-out suppression, and that drafts remain unsent.
+- [ ] Confirm the public HTTPS domain/network path cost. If no suitable path exists, leave live callbacks disabled and use manual CRM tracking.
 
-- [ ] Configure n8n Header Auth credentials with newly generated local secrets; never put secrets in workflow JSON, extension source, or this repository.
-- [ ] Confirm each workflow's spreadsheet and tab, response mode, duplicate keys, no-send graph, error workflow association, and execution-data settings.
-- [ ] Run only synthetic/manual fixtures in the editor. Review n8n executions and spreadsheet results after each test.
-- [ ] Re-run the duplicate, retry, identity-conflict, opt-out, timestamp, read-receipt, and error-redaction cases on the selected target version.
+## 4. Resource and recovery acceptance
 
-## 4. Install and verify the Chrome extension
+- [ ] On the actual 8 GB Mac Neo, run Chrome and the local CRM through a representative single-user session. Record peak Node/Chrome memory, CPU, OS memory pressure/swap, response duration, and any crashes.
+- [ ] Before adding credentials, run `node scripts/benchmark-local-crm.cjs 250` on the target device. This exercises the real local HTTP and CRM merge path against isolated in-memory Sheets; it never calls Google or Meta. Save its JSON output, then do the live Sheet/Chrome check below because synthetic storage cannot model network latency or the full desktop workload.
+- [ ] Optional constrained-heap stress check: `NODE_OPTIONS=--max-old-space-size=128 node scripts/benchmark-local-crm.cjs 1000`. Record the emitted V8 heap limit and process RSS. This is a Node-only stress run and does not cap Chrome or replace the real workload test.
+- [ ] Repeat after restart while testing lead upsert, reporting refresh, and duplicate Meta delivery. Save OS/runtime and measurements in the release report.
+- [ ] Make a protected export/backup of the spreadsheet and record who can restore it.
+- [ ] Complete all live Google/Meta tests and user acceptance before calling the CRM ready. A 32 GB Mac mock test and fake Sheets API tests do not satisfy this gate.
 
-- [ ] In Chrome, open `chrome://extensions`, turn on Developer mode, and load the unpacked `extension/` directory.
-- [ ] Open Chrome's **Extensions** menu and pin **Outreach Lead Logger** to the toolbar so the one-click popup is discoverable.
-- [ ] Configure the local Lead Intake webhook and the matching Header Auth token in the extension settings.
-- [ ] Open the popup from Chrome's toolbar and verify the current profile URL is user-confirmed; manually correct profile fields and counts where legitimate API values are unavailable.
-- [ ] In the disposable spreadsheet, verify create/update response, duplicate-click behavior, retry preservation, cohort, initial draft, metric provenance, and no automatic send.
-- [ ] Follow the [Chrome E2E procedure](browser-e2e.md). The automated E2E opens the popup document directly; verify toolbar activation manually in the target Chrome installation.
+## Optional n8n workflow exports
 
-## 5. Enable optional Meta message tracking
-
-Keep this section disabled until the operator has an authorized professional account, Meta app permissions, and a tested secure callback path. The relay has no built-in IP/request rate limit. Do not expose its callback publicly until the rate-limited HTTPS reverse proxy is configured and shown to preserve the raw request body and `X-Hub-Signature-256` unchanged for the relay's HMAC check.
-
-- [ ] Configure the app secret, verify token, relay Header Auth secret, and n8n webhook URLs in the protected process environment.
-- [ ] Keep the relay bound to loopback; place only the required callback behind a rate-limited HTTPS reverse proxy that preserves the raw body and signature header. Do not require HTTP Basic/auth that Meta cannot satisfy. Never publish the n8n editor.
-- [ ] Verify Meta signature handling, test delivery, account-scoped identity mapping, read-receipt events, retries, and suppression using a test account/sheet.
-- [ ] Confirm the recurring cost of the public HTTPS domain/network path. If no suitable no-cost path exists, leave the relay inactive and use documented manual message logging.
-
-## 6. Final pre-activation and recovery
-
-- [ ] Complete `node --test tests/*.test.cjs` with the approved Chrome for Testing build, Windows operations tests, and the target-version n8n fixtures.
-- [ ] Confirm all P1/P2 release findings are closed, current hashes match tested exports, all product workflows remain inactive, and no credentials or test data leaked into the repository.
-- [ ] Confirm the protected n8n and spreadsheet backups can be restored; record the runtime version, encryption-key handling, and restore owner.
-- [ ] Record resource usage on the actual laptop. The current Windows host has more than 8 GB RAM; its measurements do not substitute for an 8 GB device test.
-- [ ] Obtain the operator's final approval before activating workflows or changing live Sheets/Meta business data.
+The `workflows/` exports remain for teams that want to run selected automation in n8n. They are not needed for the local CRM core. Follow the per-workflow docs and keep credentials out of exported JSON. Direct local Meta draft composition has representative parity coverage with the n8n source. Official Business Discovery enrichment is available directly through the local service; the n8n workflow is optional.
 
 ## Current verified boundary
 
-The Chrome popup-to-loopback mock E2E, local regression suite, pinned n8n 3.4.4 source-build fixtures, Windows operations, Git Bash fixture, and one disposable Windows n8n 3.4.4 user-folder restore rehearsal have passed. The rehearsal restored one inactive workflow and zero stored credential records; its workflow export has 10 empty-ID credential references. A sanitized summary is at [windows-n8n-restore-rehearsal-20261207.json](evidence/windows-n8n-restore-rehearsal-20261207.json). The target n8n installation, authorized Google Sheets writes/formula evaluation, live Meta delivery, native macOS, and real 8 GB hardware remain unverified. See [GOALS.md](../GOALS.md), [TEST_REPORT.md](../TEST_REPORT.md), and [operations](operations.md) for evidence and limits.
+Local synthetic tests cover direct Sheets transport, lead persistence, signed Meta callback processing, and a 1,000-event batch. No real Google OAuth/Sheet write, Meta callback delivery, public proxy, or 8 GB device measurement has been completed. See [TEST_REPORT.md](../TEST_REPORT.md) and [operations](operations.md) for the evidence and remaining gates.

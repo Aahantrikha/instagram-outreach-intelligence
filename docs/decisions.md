@@ -11,3 +11,7 @@ Use visible-page fields only as editable suggestions. Do not scrape profile coun
 ## D-003: No automatic sending
 
 Outbound content is stored as a draft and requires explicit human action in an approved Meta interface.
+
+## D-004: Direct local Sheets service for lead capture
+
+Lead intake, profile-history writes, official Business Discovery enrichment, and Meta event persistence use a small loopback Node.js service and Google Sheets API directly; n8n is optional for these CRM paths. The service has no npm runtime dependencies and requests the per-file `drive.file` scope for a workbook it creates. The local Meta relay verifies the signed callback, processes messages/read receipts, records context-aware review-only drafts, and never sends messages. Representative synthetic fixtures check draft parity with the n8n source. Live Google and Meta behavior remains unverified.

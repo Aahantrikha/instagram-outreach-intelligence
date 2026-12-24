@@ -1,13 +1,26 @@
 # Tasks
 
+## New direct Sheets path — 2026-12-15
+
+- [x] Implement and test a no-n8n lead-capture service using built-in Node modules, direct Google Sheets API calls, desktop OAuth, protected local token files, and a workbook creator for the checked-in CSV schemas.
+- [x] Route the extension's default endpoint to the local CRM while preserving its existing n8n URL option. Add auth/origin/body bounds and synthetic end-to-end persistence coverage.
+- [ ] Configure the user's Google OAuth Desktop client locally, authorize their account, create the requested new CRM Sheet, then run live write/readback and Apps Script formula checks. Google connector is disabled by admin; browser control was unavailable in this session.
+- [x] Port signed Meta message/read-receipt ingestion, deterministic triage, exact identity/reply linkage, review-only draft persistence, suppression, and retry-safe Sheets writes into the local service; no n8n required for this event path.
+- [x] Port context-aware draft personalization using verified profile, prior contact context, confirmed timing, and allowlisted configuration; representative output is checked against the n8n source.
+- [x] Port official Business Discovery profile enrichment into the local CRM, including field provenance, metric history, and idempotent request history; keep the n8n workflow optional.
+- [ ] Add `META_APP_SECRET` and `META_VERIFY_TOKEN` to the protected local environment only after Google Sheets is configured; configure and security-test a public HTTPS proxy before enabling Meta callback delivery.
+- [x] Earlier Chrome for Testing E2E passed 120/120 before the read-only `/api/status` addition. Current popup and local HTTP integration verify the status route with fake Sheets; updated browser E2E rerun remains pending because no CFT binary was present during the latest safe check. Physical toolbar activation remains unverified.
+- [ ] Measure actual runtime/resource use on the target Mac Neo with 8 GB RAM. Node 24.24.0 offline mock runs measured 143.7 MB peak RSS for 250 leads and 271.3 MB for 1,000 leads/4,000 history rows under a 128 MiB V8 old-space cap on a 32 GiB MacBook Pro; neither includes combined Chrome, live Sheets latency, or the target device.
+
 ## Verified
 
+- [x] Workflow builders normalize CRLF/LF source input before embedding Code-node text, keeping exports reproducible across macOS and Windows. Regenerated Lead Intake and Profile Enrichment exports; latest Chrome-enabled suite passed 115/115 under both Node 24.24.0 and 26.15.0 on Apple Silicon.
 - [x] Persistent requirements, architecture, security, review, plan, progress, and test records.
 - [x] Publish the complete project checkout and MacBook continuation guide to the private GitHub repository `Aahantrikha/instagram-outreach-intelligence` on branch `codex/instagram-outreach-crm`; confirm the remote branch and default branch match the local HEAD.
 - [x] MV3 current-profile URL capture, user-confirmed save, manual correction/counts, validation, local-only endpoint, and session-scoped webhook token.
 - [x] “Use current profile” click-handler tests verify normalized fill, review status, invalid URL rejection, and no submission while filling.
 - [x] Popup text validation matches workflow limits (display name 120, notes 2,000); independent security review approved.
-- [x] Actual Chrome for Testing popup-to-loopback-mock E2E passed in a fresh temporary profile; exact 17-field lead/profile payload, failure/retry timestamps, duplicate-click suppression and no-send behavior verified. Test asserts manifest action mapping but opens popup document directly; physical toolbar activation is still unverified.
+- [x] Chrome for Testing E2E passed in a fresh temporary profile against the direct local CRM and in-memory Sheets; it verifies the popup health check before lead save; the full Chrome-enabled Node 24 suite also passes under a 128 MiB V8 old-space cap with serial test execution; stable lead ID, retry behavior, unsent draft, duplicate-click suppression and no-send behavior verified. DevTools grants loopback-network to the fixture; explicit denial recovery is tested, while interactive first-run permission and physical toolbar activation remain unverified.
 - [x] Lead workflow normalizes usernames, upserts by canonical handle, preserves lifecycle fields, records metric provenance, and deduplicates metric history.
 - [x] Corrected Lead Intake export response mode to `responseNode`, restored normalizer source/export parity, fixed post-count Sheets expressions, and aligned the node schema to the canonical header without shifting existing columns.
 - [x] Per-metric provenance is authoritative for follower/following/post counts; missing legacy provenance stays `unknown` rather than inheriting the ambiguous shared metric source.
@@ -23,7 +36,7 @@
 - [x] Canonical Sheets schemas and local reporting initializer/tests for Dashboard, Weekly, and Cohorts.
 - [x] Reporting initializer fails closed before overwriting modified scaffold cells, rejects custom/old Weekly windows and formulas in date cells, never clears content, and preserves Cohorts spill/outside ranges; independent P2 review closed with no new findings.
 - [x] Required exact-name Sheets tabs coexist with canonical source tabs via five read-only aliases; Configuration and Error Log schemas are initialized. Error Handler projects eight allowlisted fields to its pinned sink. Error Handler SHA `B889AA6212C14902197C5A1A0F742933581A5864B8A9D295220B3B428DD8D5DF` passed exact-hash n8n production-trigger privacy fixtures. Manual/editor runs can retain synthetic raw payload, so they must remain synthetic-only. Live Sheets writes/formulas remain open.
-- [x] Latest full local run passes 68 Node tests with Chrome E2E included; Windows operations pass 9 assertions; Git Bash syntax/fixture passes 6.
+- [x] Latest full local run passes 115 Node tests with Chrome E2E included and zero skips; macOS shell operations pass 6 assertions.
 - [x] Isolated upstream n8n 3.4.4 Lead Intake execution verified the four draft/metric branches and a retry seeded with `event_type=sent_manual`; independent database audit confirmed five successful executions, one response per path, all workflows inactive, no credential rows, and pinned Sheets outputs only. Runtime hash matches the current workflow export; no live Sheets write occurred.
 - [x] Profile URL helper requires the exact credential-free HTTPS Instagram origin with no non-default port; lookalike schemes/ports/credentials are rejected.
 - [x] Both inactive workflows imported/exported in isolated n8n 2.50.7; official upstream 2.50.7/3.4.4 Sheets-node contracts verified.
@@ -100,4 +113,4 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 ## Active goal status
 
-**Active; not complete.** The reporting repair and all currently unblocked source, fixture, and review work are complete. Continue pursuing direct n8n-to-Google-Sheets acceptance, authorized Meta delivery, target-runtime/credential review, native Mac and real 8 GB hardware checks, physical toolbar interaction, and actual human client acceptance. Do not treat manual formulas or synthetic fixtures as live workflow integration, and keep the goal active until every acceptance criterion is verified.
+**Active; not complete.** The no-n8n lead-capture prototype is implemented and mock-tested. Continue with the user's OAuth setup and actual workbook creation/live verification; finish the Meta path decision/migration; run Chrome for Testing and the actual 8 GB Mac Neo workload; then record human acceptance. No direct Google write, Meta event, or 8 GB test has been performed. Keep this goal active until the outstanding acceptance criteria are verified.

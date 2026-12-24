@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {usernameFromProfileUrl}=require('../extension/profile-url.js');
-const {isAllowedN8nEndpoint}=require('../extension/n8n-endpoint.js');
+const {isAllowedN8nEndpoint,isAllowedCrmEndpoint}=require('../extension/n8n-endpoint.js');
 assert.equal(usernameFromProfileUrl('https://www.instagram.com/Good.Name/?hl=en'),'Good.Name');
 assert.equal(usernameFromProfileUrl('https://instagram.com/name/'),'name');
 assert.equal(usernameFromProfileUrl('https://instagram.com:443/name/'),'name');
@@ -11,5 +11,12 @@ assert.equal(usernameFromProfileUrl('https://user:pass@instagram.com/name/'),nul
 for(const url of ['https://instagram.com/explore/','https://instagram.com/accounts/login/','https://evilinstagram.com/user/','https://example.com/user/','not a url']) assert.equal(usernameFromProfileUrl(url),null);
 assert.equal(usernameFromProfileUrl('https://instagram.com/'+('a'.repeat(31))),null);
 assert.equal(isAllowedN8nEndpoint('http://localhost:5678/webhook/outreach/leads-v2'),true);
-for(const url of ['http://127.0.0.1:5678/webhook/x','https://localhost:5678/webhook/x','http://localhost:5679/webhook/x','http://localhost:5678.evil.test/x','http://user@localhost:5678/x']) assert.equal(isAllowedN8nEndpoint(url),false);
-console.log('PASS 19 profile URL/endpoint assertions');
+assert.equal(isAllowedN8nEndpoint('http://127.0.0.1:5678/webhook/outreach/leads-v2'),true);
+for(const url of ['https://localhost:5678/webhook/x','http://localhost:5679/webhook/x','http://localhost:5678.evil.test/x','http://user@localhost:5678/x']) assert.equal(isAllowedN8nEndpoint(url),false);
+assert.equal(isAllowedCrmEndpoint('http://127.0.0.1:8789/api/leads'),true);
+assert.equal(isAllowedCrmEndpoint('http://localhost:8789/api/leads'),true);
+assert.equal(isAllowedCrmEndpoint('http://127.0.0.1:8789/api/enrich'),true);
+assert.equal(isAllowedCrmEndpoint('http://localhost:8789/api/enrich'),true);
+for(const url of ['https://localhost:8789/api/leads','http://127.0.0.1:8788/api/leads','http://127.0.0.1:8789/api/data','http://127.0.0.1:8789/api/leads?x=1','http://evil.test:8789/api/leads']) assert.equal(isAllowedCrmEndpoint(url),false);
+for(const url of ['https://localhost:8789/api/enrich','http://localhost:8788/api/enrich','http://127.0.0.1:8789/api/enrich?x=1','http://evil.test:8789/api/enrich']) assert.equal(isAllowedCrmEndpoint(url),false);
+console.log('PASS 32 profile URL/endpoint assertions');

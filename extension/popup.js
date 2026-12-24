@@ -1,10 +1,17 @@
 const byId = id => document.getElementById(id);
 const status = byId('status');
 let saveInFlight = false;
+let connectionCheckInFlight = false;
 // Keep one metric observation timestamp across explicit retries after an
 // ambiguous network failure. A changed pair of counts starts a new observation.
 let pendingMetricObservation = null;
 let pendingProfileObservation = null;
+let pendingEnrichmentRequest = null;
+async function loopbackAccessDenied() {
+  try {
+    return (await navigator.permissions.query({ name: 'loopback-network' })).state === 'denied';
+  } catch { return false; }
+}
 byId('use-current').addEventListener('click', async () => {
   try {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
@@ -15,14 +22,100 @@ byId('use-current').addEventListener('click', async () => {
   } catch { status.textContent = 'Could not read the current tab URL.'; }
 });
 chrome.storage.local.get(['endpoint'], ({endpoint}) => { if(endpoint) byId('endpoint').value = endpoint; });
+chrome.storage.local.get(['callerInstagramAccountId'], ({callerInstagramAccountId}) => { if(callerInstagramAccountId) byId('caller-account-id').value = callerInstagramAccountId; });
 chrome.storage.session.get(['token'], ({token}) => { if(token) byId('token').value = token; });
 byId('endpoint').addEventListener('change', () => chrome.storage.local.set({endpoint: byId('endpoint').value.trim()}));
+byId('caller-account-id').addEventListener('change', () => chrome.storage.local.set({callerInstagramAccountId: byId('caller-account-id').value.trim()}));
 byId('token').addEventListener('change', () => chrome.storage.session.set({token: byId('token').value}));
+byId('check-connection').addEventListener('click', async () => {
+  if (saveInFlight || connectionCheckInFlight) return;
+  const endpoint = byId('endpoint').value.trim() || 'http://127.0.0.1:8789/api/leads';
+  const endpointUrl = OutreachN8nEndpoint.isAllowedCrmEndpoint(endpoint) ? new URL(endpoint) : null;
+  if (!endpointUrl || endpointUrl.port !== '8789' || !/\/api\/(?:leads|enrich)$/.test(endpointUrl.pathname)) {
+    status.textContent = 'Set the direct local CRM URL before checking the connection.';
+    return;
+  }
+  connectionCheckInFlight = true;
+  const button = byId('check-connection');
+  button.disabled = true;
+  byId('save').disabled = true;
+  byId('enrich').disabled = true;
+  status.textContent = 'Checking the local CRM…';
+  try {
+    const healthUrl = endpoint.replace(/\/api\/(?:leads|enrich)$/, '/health');
+    const response = await fetch(healthUrl, { method: 'GET', cache: 'no-store' });
+    let result = {};
+    try { result = await response.json(); } catch {}
+    if (!response.ok || result.ok !== true || result.service !== 'instagram-outreach-crm') {
+      throw new Error(`Local CRM returned HTTP ${response.status}`);
+    }
+    const token = byId('token').value;
+    if (!token) {
+      status.textContent = 'Local CRM is reachable. Enter the local API token to verify Google Sheets.';
+      return;
+    }
+    const sheetResponse = await fetch(endpoint.replace(/\/api\/(?:leads|enrich)$/, '/api/status'), {
+      method: 'GET', cache: 'no-store', headers: { 'X-Outreach-Token': token },
+    });
+    let sheetResult = {};
+    try { sheetResult = await sheetResponse.json(); } catch {}
+    if (!sheetResponse.ok || sheetResult.ok !== true || sheetResult.spreadsheet?.tab !== 'Leads') {
+      throw new Error(sheetResult.message || `Google Sheets check returned HTTP ${sheetResponse.status}`);
+    }
+    status.textContent = `Google Sheets connection works. Verified the Leads header (${sheetResult.spreadsheet.headersVerified} columns).`;
+  } catch (error) {
+    const blocked = await loopbackAccessDenied();
+    status.textContent = blocked
+      ? 'Chrome denied local CRM access. Allow Loopback network access for Outreach Lead Logger in Chrome site settings, then retry.'
+      : `Could not reach the local CRM: ${error.message}. Check that it is running, then retry.`;
+  } finally {
+    connectionCheckInFlight = false;
+    button.disabled = false;
+    byId('save').disabled = false;
+    byId('enrich').disabled = false;
+  }
+});
+byId('enrich').addEventListener('click', async () => {
+  if (saveInFlight || connectionCheckInFlight) return;
+  const username = byId('username').value.trim().replace(/^@+/, '').toLowerCase();
+  const callerInstagramAccountId = byId('caller-account-id').value.trim();
+  if (!/^[a-z0-9._]{1,30}$/.test(username)) { status.textContent = 'Enter or fill the target username first.'; return; }
+  if (!/^\d{5,30}$/.test(callerInstagramAccountId)) { status.textContent = 'Enter your professional Instagram account ID (5 to 30 digits).'; return; }
+  const endpoint = byId('endpoint').value.trim() || 'http://127.0.0.1:8789/api/leads';
+  if (!OutreachN8nEndpoint.isAllowedCrmEndpoint(endpoint) || !endpoint.endsWith('/api/leads')) { status.textContent = 'Official enrichment requires the local CRM endpoint.'; return; }
+  const token = byId('token').value;
+  if (!token) { status.textContent = 'Set the local API token in Local CRM connection.'; return; }
+  const key = JSON.stringify([username, callerInstagramAccountId]);
+  if (!pendingEnrichmentRequest || pendingEnrichmentRequest.key !== key) pendingEnrichmentRequest = { key, requestId: crypto.randomUUID() };
+  saveInFlight = true;
+  byId('save').disabled = true; byId('enrich').disabled = true; status.textContent = 'Checking official profile fields…';
+  try {
+    const response = await fetch(endpoint.replace(/\/api\/leads$/, '/api/enrich'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Outreach-Token': token },
+      body: JSON.stringify({ username, callerInstagramAccountId, requestId: pendingEnrichmentRequest.requestId }),
+    });
+    let result = {};
+    try { result = await response.json(); } catch {}
+    if (!response.ok) throw new Error(result?.message || `Local CRM returned HTTP ${response.status}`);
+    if (result.status === 'updated') status.textContent = 'Official profile fields saved to the existing lead.';
+    else if (result.status === 'lead_not_found') status.textContent = 'Save this lead first, then enrich its profile.';
+    else if (result.status === 'identity_conflict') status.textContent = 'Identity conflict. Resolve duplicate Leads rows before enrichment.';
+    else status.textContent = `Profile unavailable: ${result.reason || 'no supported fields returned'}.`;
+    if (result.status !== 'unavailable') pendingEnrichmentRequest = null;
+  } catch (error) {
+    const blocked = await loopbackAccessDenied();
+    status.textContent = blocked
+      ? 'Chrome denied local CRM access. Allow Loopback network access for Outreach Lead Logger in Chrome site settings, then retry.'
+      : `Enrichment failed: ${error.message}. Entries are unchanged; retry is safe.`;
+  } finally {
+    saveInFlight = false; byId('save').disabled = false; byId('enrich').disabled = false;
+  }
+});
 // Do not scrape DOM or read cookies. Profile fields and counts are entered and confirmed by the user.
 byId('save').addEventListener('click', async () => {
   // The disabled button prevents normal repeat clicks; this guard also covers
   // synthetic/keyboard events dispatched while the first request is pending.
-  if (saveInFlight) return;
+  if (saveInFlight || connectionCheckInFlight) return;
   const username = byId('username').value.trim().replace(/^@/, '').toLowerCase();
   if (!/^[a-z0-9._]{1,30}$/.test(username)) { status.textContent = 'Enter a valid Instagram username.'; return; }
   const previousUsername = byId('previous-username').value.trim().replace(/^@+/, '').toLowerCase();
@@ -34,8 +127,8 @@ byId('save').addEventListener('click', async () => {
   const textValidation = OutreachLeadText.validateLeadText(byId('name').value, byId('notes').value, byId('cohort').value, byId('initial-draft').value);
   if (!textValidation.valid) { status.textContent = textValidation.message; return; }
   const { displayName, notes, cohort, initialDraft } = textValidation;
-  const endpoint = byId('endpoint').value.trim() || 'http://localhost:5678/webhook/outreach/leads-v2';
-  if (!OutreachN8nEndpoint.isAllowedN8nEndpoint(endpoint)) { status.textContent = 'Use the local n8n URL http://localhost:5678/...'; return; }
+  const endpoint = byId('endpoint').value.trim() || 'http://127.0.0.1:8789/api/leads';
+  if (!OutreachN8nEndpoint.isAllowedCrmEndpoint(endpoint)) { status.textContent = 'Use the local CRM at http://127.0.0.1:8789/api/leads or a local n8n webhook.'; return; }
   const count = id => {
     const v = byId(id).value.trim();
     if (v === '') return null;
@@ -81,7 +174,7 @@ byId('save').addEventListener('click', async () => {
   byId('save').disabled = true; status.textContent = 'Saving…';
   try {
     const token = byId('token').value;
-    if (!token) throw new Error('Set the n8n webhook token in Local n8n setup.');
+    if (!token) throw new Error('Set the local API token in Local CRM connection.');
     const response = await fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json','X-Outreach-Token':token}, body:JSON.stringify({username, previousUsername: previousUsername || null, usernameChangeConfirmed, displayName, notes, cohort, initialDraft, followers, following, metricsSource: followers === null && following === null ? null : 'manual_user_verified', capturedAt: pendingMetricObservation.capturedAt, bio, postCount, instagramAccountId, accountType, isVerified, profileCapturedAt: pendingProfileObservation.profileCapturedAt})});
     let result = {};
     try { result = await response.json(); } catch {}
@@ -95,7 +188,10 @@ byId('save').addEventListener('click', async () => {
     pendingMetricObservation = null;
     pendingProfileObservation = null;
   } catch (e) {
-    status.textContent = `Could not save: ${e.message}. Your entries are still here; check the local n8n connection and retry.`;
+    const blocked = await loopbackAccessDenied();
+    status.textContent = blocked
+      ? 'Chrome denied local CRM access. Allow Loopback network access for Outreach Lead Logger in Chrome site settings, then retry.'
+      : `Could not save: ${e.message}. Your entries are still here; check the local CRM connection and retry.`;
   } finally {
     saveInFlight = false;
     byId('save').disabled = false;

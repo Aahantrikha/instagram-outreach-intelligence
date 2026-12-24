@@ -47,9 +47,11 @@ function createMockN8nServer({ token = DEFAULT_TOKEN, mode = 'created', modeSequ
   if (!Number.isInteger(responseDelayMs) || responseDelayMs < 0 || responseDelayMs > 10000) throw new Error('Invalid fixture response delay.');
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1 || maxBodyBytes > MAX_BODY_BYTES) throw new Error('Invalid fixture body limit.');
   const requests = [];
+  const seenRequests = [];
   // This CRM fixture records drafts only; it deliberately has no send capability.
   const sentMessages = [];
   const server = http.createServer(async (req, res) => {
+    seenRequests.push({ method: req.method || '', path: req.url || '', origin: String(req.headers.origin || '') });
     const remoteAddress = req.socket.remoteAddress;
     if (remoteAddress !== '127.0.0.1' && remoteAddress !== '::ffff:127.0.0.1') {
       req.resume();
@@ -60,6 +62,19 @@ function createMockN8nServer({ token = DEFAULT_TOKEN, mode = 'created', modeSequ
     try { url = new URL(req.url, 'http://localhost'); } catch {
       req.resume();
       res.writeHead(400).end();
+      return;
+    }
+    const origin = String(req.headers.origin || '');
+    const extensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : '';
+    if (extensionOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', extensionOrigin);
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Outreach-Token');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      req.resume();
+      res.writeHead(extensionOrigin && url.pathname === ENDPOINT_PATH ? 204 : 403).end();
       return;
     }
     if (req.method === 'GET' && url.pathname === '/healthz') {
@@ -122,7 +137,7 @@ function createMockN8nServer({ token = DEFAULT_TOKEN, mode = 'created', modeSequ
       if (!res.headersSent) res.writeHead(400).end('Invalid request');
     }
   });
-  return { server, requests, sentMessages };
+  return { server, requests, sentMessages, seenRequests };
 }
 
 if (require.main === module) {

@@ -55,25 +55,29 @@ function createForwardQueue(maxPending, incidentLogger) {
   };
 }
 function createServer(config) {
-  const { appSecret, verifyToken, n8nUrl, n8nReadReceiptsUrl, n8nToken, timeoutMs = 15000,
+  const { appSecret, verifyToken, n8nUrl, n8nReadReceiptsUrl, n8nToken, processEvents, serializeWrite, timeoutMs = 15000,
     maxPendingForwards = DEFAULT_MAX_PENDING_FORWARDS, incidentLogger } = config;
-  if (!appSecret || !verifyToken || !n8nUrl || !n8nToken) throw new Error('Missing relay configuration');
+  const direct = typeof processEvents === 'function';
+  if (!appSecret || !verifyToken || (!direct && (!n8nUrl || !n8nToken))) throw new Error('Missing relay configuration');
   if (!Number.isInteger(maxPendingForwards) || maxPendingForwards < 1 || maxPendingForwards > 1024) {
     throw new Error('maxPendingForwards must be an integer from 1 to 1024');
   }
-  const target = new URL(n8nUrl);
-  if (!['localhost','127.0.0.1','::1'].includes(target.hostname)) throw new Error('n8n relay target must be loopback');
   let receiptTarget;
-  if (n8nReadReceiptsUrl) receiptTarget = new URL(n8nReadReceiptsUrl);
-  else {
-    const messagePath = target.pathname.replace(/\/$/, '');
-    if (!messagePath.endsWith('/meta/message-events')) throw new Error('N8N_READ_RECEIPTS_WEBHOOK_URL is required for a custom message webhook path');
-    receiptTarget = new URL(target.href);
-    receiptTarget.pathname = messagePath.replace(/\/meta\/message-events$/, '/meta/read-receipts');
+  let target;
+  if (!direct) {
+    target = new URL(n8nUrl);
+    if (!['localhost','127.0.0.1','::1'].includes(target.hostname)) throw new Error('n8n relay target must be loopback');
+    if (n8nReadReceiptsUrl) receiptTarget = new URL(n8nReadReceiptsUrl);
+    else {
+      const messagePath = target.pathname.replace(/\/$/, '');
+      if (!messagePath.endsWith('/meta/message-events')) throw new Error('N8N_READ_RECEIPTS_WEBHOOK_URL is required for a custom message webhook path');
+      receiptTarget = new URL(target.href);
+      receiptTarget.pathname = messagePath.replace(/\/meta\/message-events$/, '/meta/read-receipts');
+    }
+    if (!['localhost','127.0.0.1','::1'].includes(receiptTarget.hostname)) throw new Error('n8n receipt relay target must be loopback');
   }
-  if (!['localhost','127.0.0.1','::1'].includes(receiptTarget.hostname)) throw new Error('n8n receipt relay target must be loopback');
-  // Serialize verified webhook deliveries in this relay process. This keeps
-  // separate Meta requests from racing lookup/upsert draft suppression in n8n.
+  // Serialize verified deliveries so identity, retry, and suppression logic
+  // cannot race within this local process.
   const enqueueForward = createForwardQueue(maxPendingForwards, incidentLogger);
   return http.createServer(async (req,res) => {
     let url; try { url=new URL(req.url,'http://localhost'); } catch { res.writeHead(400).end('Invalid request target'); return; }
@@ -95,6 +99,7 @@ function createServer(config) {
       let relay;
       try {
         relay=await enqueueForward(async()=>{
+          if (direct) return await (serializeWrite ? serializeWrite(() => processEvents(events)) : processEvents(events));
           const groups=[
             {target,events:events.filter(event=>event.event_kind==='message')},
             {target:receiptTarget,events:events.filter(event=>event.event_kind==='read_receipt')}

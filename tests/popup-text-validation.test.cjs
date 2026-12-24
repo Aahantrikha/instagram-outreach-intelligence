@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const { validateLeadText } = require('../extension/lead-text.js');
 
 function createPopup(activeTabUrl = 'https://www.instagram.com/fixture.lead/') {
-  const ids = ['status','use-current','username','previous-username','username-change-confirmed','name','notes','cohort','initial-draft','followers','following','bio','bio-empty-confirmed','post-count','instagram-account-id','account-type','is-verified','save','endpoint','token'];
+  const ids = ['status','use-current','username','previous-username','username-change-confirmed','name','notes','cohort','initial-draft','followers','following','bio','bio-empty-confirmed','post-count','instagram-account-id','account-type','is-verified','save','enrich','check-connection','caller-account-id','endpoint','token'];
   const elements = Object.fromEntries(ids.map(id => [id, {
     value: id === 'username' ? 'fixture.lead' : id === 'token' ? 'fixture-token' : '',
     checked: false,
@@ -17,12 +17,13 @@ function createPopup(activeTabUrl = 'https://www.instagram.com/fixture.lead/') {
     addEventListener(event, callback) { this.listeners[event] = callback; }
   }]));
   const calls = [];
+  const localValues = {};
   const context = {
     document: { getElementById: id => elements[id] },
     chrome: {
       tabs: { query: async () => [{ url: activeTabUrl }] },
       storage: {
-        local: { get: (_keys, callback) => callback({}), set: async () => {} },
+        local: { get: (_keys, callback) => callback({ ...localValues }), set: async values => Object.assign(localValues, values) },
         session: { get: (_keys, callback) => callback({ token: 'fixture-token' }), set: async () => {} }
       }
     },
@@ -32,12 +33,13 @@ function createPopup(activeTabUrl = 'https://www.instagram.com/fixture.lead/') {
     },
     URL,
     Date,
+    crypto: { randomUUID: () => 'stable-request-id-1234' },
   };
   vm.createContext(context);
   for (const file of ['profile-url.js','n8n-endpoint.js','lead-text.js','popup.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'extension', file), 'utf8'), context, { filename: file });
   }
-  return { elements, calls, context };
+  return { elements, calls, context, localValues };
 }
 
 test('popup text validation matches workflow limits at and over the boundaries', async () => {
@@ -114,6 +116,123 @@ test('Use current profile rejects non-Instagram URLs without overwriting the use
   assert.equal(elements.username.value, 'keep.this');
   assert.equal(elements.status.textContent, 'Open an Instagram profile first.');
   assert.equal(calls.length, 0, 'invalid profile URLs must not submit a lead');
+});
+
+test('popup explains how to recover when Chrome denies access to the local CRM', async () => {
+  const { elements, context } = createPopup();
+  context.navigator = { permissions: { query: async descriptor => {
+    assert.equal(descriptor.name, 'loopback-network');
+    return { state: 'denied' };
+  } } };
+  context.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  elements.username.value = 'fixture.lead';
+  elements.notes.value = 'Keep this for retry';
+  await elements.save.listeners.click();
+  assert.match(elements.status.textContent, /Chrome denied local CRM access.*Loopback network access.*then retry/);
+  assert.equal(elements.notes.value, 'Keep this for retry');
+  assert.equal(elements.save.disabled, false);
+});
+
+test('popup checks direct CRM reachability without sending lead data or a token', async () => {
+  const { elements, calls, context } = createPopup();
+  elements.endpoint.value = 'http://127.0.0.1:8789/api/leads';
+  context.fetch = async (endpoint, options) => {
+    calls.push({ endpoint, options });
+    return endpoint.endsWith('/health')
+      ? { ok: true, status: 200, json: async () => ({ ok: true, service: 'instagram-outreach-crm' }) }
+      : { ok: true, status: 200, json: async () => ({ ok: true, service: 'instagram-outreach-crm', spreadsheet: { tab: 'Leads', headersVerified: 41 } }) };
+  };
+  await elements['check-connection'].listeners.click();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].endpoint, 'http://127.0.0.1:8789/health');
+  assert.equal(calls[0].options.method, 'GET');
+  assert.equal(calls[0].options.cache, 'no-store');
+  assert.deepEqual(Object.keys(calls[0].options).sort(), ['cache','method']);
+  assert.equal(calls[1].endpoint, 'http://127.0.0.1:8789/api/status');
+  assert.equal(calls[1].options.headers['X-Outreach-Token'], 'fixture-token');
+  assert.match(elements.status.textContent, /Google Sheets connection works.*Leads header \(41 columns\)/);
+});
+
+test('popup health check remains useful before the local API token is set', async () => {
+  const { elements, calls, context } = createPopup();
+  elements.token.value = '';
+  context.fetch = async (endpoint, options) => {
+    calls.push({ endpoint, options });
+    return { ok: true, status: 200, json: async () => ({ ok: true, service: 'instagram-outreach-crm' }) };
+  };
+  await elements['check-connection'].listeners.click();
+  assert.equal(calls.length, 1, 'without the token, only unauthenticated health is checked');
+  assert.match(elements.status.textContent, /Local CRM is reachable.*Enter the local API token to verify Google Sheets/);
+});
+
+test('popup health check locks save/enrichment until the local probe finishes', async () => {
+  const { elements, calls, context } = createPopup();
+  let finishProbe;
+  context.fetch = (endpoint, options) => {
+    calls.push({ endpoint, options });
+    if (endpoint.endsWith('/health')) return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, service: 'instagram-outreach-crm' }) });
+    return new Promise(resolve => { finishProbe = resolve; });
+  };
+  const pending = elements['check-connection'].listeners.click();
+  assert.equal(elements['check-connection'].disabled, true);
+  assert.equal(elements.save.disabled, true);
+  assert.equal(elements.enrich.disabled, true);
+  await elements.save.listeners.click();
+  await elements.enrich.listeners.click();
+  assert.equal(calls.length, 2, 'only the health and authenticated Sheet probes are in flight');
+  finishProbe({ ok: true, status: 200, json: async () => ({ ok: true, service: 'instagram-outreach-crm', spreadsheet: { tab: 'Leads', headersVerified: 41 } }) });
+  await pending;
+  assert.equal(elements['check-connection'].disabled, false);
+  assert.equal(elements.save.disabled, false);
+  assert.equal(elements.enrich.disabled, false);
+});
+
+test('popup connection check refuses n8n or nonlocal endpoints', async () => {
+  const { elements, calls } = createPopup();
+  elements.endpoint.value = 'http://localhost:5678/webhook/outreach/leads-v2';
+  await elements['check-connection'].listeners.click();
+  assert.equal(calls.length, 0);
+  assert.match(elements.status.textContent, /direct local CRM URL/);
+});
+
+test('popup calls only the authenticated local enrichment route with a stable retry key', async () => {
+  const { elements, calls, context } = createPopup();
+  elements['caller-account-id'].value = '17841400000000000';
+  let attempts = 0;
+  context.fetch = async (endpoint, options) => {
+    calls.push({ endpoint, options });
+    attempts += 1;
+    if (attempts === 1) return { ok: false, status: 503, json: async () => ({ message: 'retry' }) };
+    return { ok: true, json: async () => ({ status: 'updated' }) };
+  };
+  await elements.enrich.listeners.click();
+  await elements.enrich.listeners.click();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].endpoint, 'http://127.0.0.1:8789/api/enrich');
+  assert.equal(calls[0].options.headers['X-Outreach-Token'], 'fixture-token');
+  assert.equal(JSON.parse(calls[0].options.body).requestId, 'stable-request-id-1234');
+  assert.equal(JSON.parse(calls[1].options.body).requestId, 'stable-request-id-1234');
+  assert.equal(elements.status.textContent, 'Official profile fields saved to the existing lead.');
+});
+
+test('popup refuses enrichment without a valid caller account ID or when configured to use n8n', async () => {
+  const { elements, calls } = createPopup();
+  await elements.enrich.listeners.click();
+  assert.equal(calls.length, 0);
+  assert.match(elements.status.textContent, /professional Instagram account ID/);
+  elements['caller-account-id'].value = '17841400000000000';
+  elements.endpoint.value = 'http://localhost:5678/webhook/outreach/leads-v2';
+  await elements.enrich.listeners.click();
+  assert.equal(calls.length, 0);
+  assert.match(elements.status.textContent, /local CRM endpoint/);
+});
+
+test('popup remembers the caller professional account ID locally without storing the Meta token there', async () => {
+  const { elements, localValues } = createPopup();
+  elements['caller-account-id'].value = '17841400000000000';
+  await elements['caller-account-id'].listeners.change();
+  assert.equal(localValues.callerInstagramAccountId, '17841400000000000');
+  assert.equal(Object.hasOwn(localValues, 'token'), false);
 });
 
 test('popup preserves the 15-digit Sheets metric limit and rejects larger counts before fetch', async () => {

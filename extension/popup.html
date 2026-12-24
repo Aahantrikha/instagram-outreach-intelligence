@@ -26,9 +26,15 @@
 <label>Verified status <small>(manual confirmation)</small><select id="is-verified"><option value="">Unknown</option><option value="true">Yes</option><option value="false">No</option></select></label>
 </details>
 <button id="save">Save lead</button><p id="status" role="status"></p>
-<details><summary>Local n8n setup</summary>
-<label>Webhook URL<input id="endpoint" type="url" placeholder="http://localhost:5678/webhook/outreach/leads-v2"></label>
-<label>Webhook token<input id="token" type="password" autocomplete="off"></label>
-<small>Token is kept in browser session storage and cleared when Chrome closes. Use an n8n Header Auth credential.</small>
+<details><summary>Official profile enrichment <small>(Business/Creator profiles)</small></summary>
+<small>Uses Meta Business Discovery with the local CRM token. Enriches an existing lead only; returned values are saved with official API provenance. No profile-page scraping is used.</small>
+<label>Your professional Instagram account ID<input id="caller-account-id" inputmode="numeric" maxlength="30" placeholder="5 to 30 digits"></label>
+<button id="enrich" class="secondary" type="button">Enrich existing lead</button>
+</details>
+<details><summary>Local CRM connection</summary>
+<label>Local API URL<input id="endpoint" type="url" placeholder="http://127.0.0.1:8789/api/leads"></label>
+<label>Local API token<input id="token" type="password" autocomplete="off"></label>
+<button id="check-connection" class="secondary" type="button">Check local CRM connection</button>
+<small>Token is kept in browser session storage and cleared when Chrome closes. The local CRM runs on this Mac and writes to Google Sheets.</small>
 </details></main>
 <script src="profile-url.js"></script><script src="n8n-endpoint.js"></script><script src="lead-text.js"></script><script src="popup.js"></script></body></html>

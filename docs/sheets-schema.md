@@ -104,6 +104,10 @@ The follower/following ratio is stored only when both counts are known and follo
 
 One observation per `lead_id + metric_name + observed_at + source_reference`; do not invent data for missing observations.
 
+## EnrichmentHistory
+
+Append-only idempotency ledger for completed official Business Discovery requests. Each key is `<lead_id>|<request_id>`; retries return the recorded outcome without calling Meta again, including when the response contains only biography or account ID and therefore creates no metric row. The ledger stores the caller account ID, completion timestamp, status, names of supported returned fields, and source. It never stores access tokens or the raw Meta response. The ledger row is written in the same Sheets batch as the updated lead and any metric observations.
+
 ## Weekly
 
 One row per UTC week. Columns: `week_start` (Monday), `new_leads`, `outreach_sent_manual`, `inbound_replies`, `qualified_leads`, `converted_leads`, `reply_rate`, `conversion_rate`, `computed_at`, `drafts_created`, `drafts_sent_from_weekly_cohort`, `draft_to_manual_send_rate`, `linked_responses`, `average_response_time_seconds`. Reply rate counts unique sent outreach IDs with an explicitly linked inbound reply in the same week; only exact sources `official_reply_to_mid` or `manual_user_verified` qualify, and `original_outreach_id` must be present and match the sent ID. Average response time includes nonnegative numeric values with both linkage and response-time sources exactly in that allowed set and a nonblank outreach ID. It groups duplicate rows by `provider_event_id` before averaging so retries cannot overweight the metric. Draft counts use nonblank draft text and creation time; sent status requires `event_type=sent_manual` and nonblank `sent_text`. Drafts never count as sends. Conversion counts are current-status snapshots for leads created that week, not historical lifecycle transitions. See `reporting-formulas.md` for the exact definitions and UTC requirement.
