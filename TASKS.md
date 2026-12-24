@@ -11,7 +11,7 @@
 - [x] Port official Business Discovery profile enrichment into the local CRM, including field provenance, metric history, and idempotent request history; keep the n8n workflow optional.
 - [ ] Add `META_APP_SECRET` and `META_VERIFY_TOKEN` to the protected local environment only after Google Sheets is configured; configure and security-test a public HTTPS proxy before enabling Meta callback delivery.
 - [x] Chrome for Testing 159.0.8154.112 E2E passed after the read-only `/api/status` addition and manual outreach UI changes; full suite passed 127/127 with no skips. The fixture uses in-memory Sheets and grants loopback access through DevTools. Physical toolbar activation remains unverified.
-- [ ] Measure actual runtime/resource use on the target Mac Neo with 8 GB RAM. Latest Node 24.24.0 offline mock run measured 136.4 MB peak RSS for 250 leads, 250 manual outreach events, and 1,250 history rows under `--max-old-space-size=128` on this 32 GiB MacBook Pro. The 1,000-lead stress run and previous report are also on this 32 GiB host; none include combined Chrome, live Sheets latency, or the target device.
+- [ ] Measure actual runtime/resource use on the target Mac Neo with 8 GB RAM. Latest Node 24.24.0 offline mock runs on this 32 GiB MacBook Pro: 250 leads + 250 manual outreach events + 1,250 history rows, 136.4 MB peak RSS; and 1,000 leads + 1,000 events + 5,000 rows, 268.5 MB peak RSS, 8.95 ms p95. Both used `--max-old-space-size=128`; the latter reported a 320 MiB V8 heap limit. Neither includes combined Chrome, live Sheets latency, or the target device.
 
 ## Verified
 

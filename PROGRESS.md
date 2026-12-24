@@ -6,6 +6,8 @@ Reviewed the requested Instagram prospect workflow evidence: synthetic extension
 
 Ran the offline HTTP benchmark on Node v24.24.0: 250 synthetic leads plus 250 manual outreach events, 1,250 history rows, 708 ms total, 1.96 ms p95, and 136.4 MB peak Node RSS on this 32 GB MacBook Pro. The benchmark uses in-memory Sheets and makes zero live Meta or Google calls; it does not verify Neo memory pressure or live Sheets latency.
 
+Ran the 1,000-lead stress variant on the same host: 1,000 synthetic lead captures plus 1,000 manual outreach events, 5,000 history rows, 9,636 ms total, 8.95 ms p95, and 268.5 MB peak Node RSS. `--max-old-space-size=128` was set; the benchmark reported a 320 MiB V8 heap limit. This is an offline single-process workload, so it does not verify the combined Chrome/service footprint or 8 GB Neo behavior.
+
 ## Latest continuation — 2026-12-24, OAuth loopback and PKCE correction
 
 Reviewed Google's current Desktop OAuth guide and found that the local flow used a path-suffixed loopback redirect and lacked PKCE. Changed the redirect to the bare `http://127.0.0.1:<port>` URL and added a per-request S256 verifier/challenge. OAuth tests passed 2/2; full Node 24 constrained suite passed 131 with one expected Chrome skip. No real client, credentials, consent, or Google API call was available or used.
