@@ -4,6 +4,8 @@
 
 Closed a workflow gap in the direct CRM: the popup can now record a message a person already sent, a call note, or another outreach action. Authenticated local writes are idempotent for exact retries, update `last_contacted_at`, and never send messages. A saved initial draft can be marked sent in place, preserving the draft and supporting draft-to-send reporting; the synthetic reporting check gives one sent draft, zero pending, and a 100% rate. Fake Sheets/API/popup focused coverage passes; full suite is 126 passed, 0 failed, 1 skipped (Chrome for Testing not configured). The updated browser fixture remains unverified: branded Chrome 159.0.8154.113 did not load the unpacked extension, and CFT is unavailable. Live Google, Meta, and actual Mac Neo checks remain open.
 
+Extended the offline benchmark to exercise both lead capture and manual outreach. On this 32 GB MacBook Pro/Node 26, 250 leads plus 250 synthetic outreach events wrote 1,250 history rows in 1.64 seconds, with 91.2 MB peak Node RSS and 4.31 ms p95. This doesn't establish behavior on the actual 8 GB Neo or with Chrome/live Sheets.
+
 ## Latest continuation — 2026-12-24, local acceptance check
 
 Added an authenticated fake-HTTP integration proving the CRM read-only Sheet preflight uses the Google Sheets client, requests the exact Leads header range with a synthetic bearer token, and sends no write body. Current full suite: 123 tests, 122 passed, 0 failed, 1 skipped because Chrome for Testing is not configured. Focused Sheets/CRM tests pass 18/18; macOS shell safety passes 6/6; `git diff --check` is clean. No credentials, real prospect data, external messages, or external APIs were used. Live Meta/Google and actual 8 GB Mac Neo + Chrome acceptance remain unverified.

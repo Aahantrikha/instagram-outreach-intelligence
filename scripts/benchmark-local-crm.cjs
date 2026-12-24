@@ -69,6 +69,21 @@ async function main() {
       latencies.push(performance.now() - started);
       peakRss = Math.max(peakRss, process.memoryUsage.rss());
     }
+    for (let index = 0; index < count; index += 1) {
+      const started = performance.now();
+      const response = await fetch(`http://127.0.0.1:${address.port}/api/outreach`, {
+        method: 'POST',
+        headers: { Origin: `chrome-extension://${extensionId}`, 'X-Outreach-Token': token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: `benchmark.creator.${index}`, eventType: 'sent_manual', channel: 'instagram',
+          sentText: `Synthetic manually recorded outreach ${index}`, outcome: 'awaiting reply',
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.action !== 'created') throw new Error(`Synthetic outreach request ${index + 1} failed with HTTP ${response.status}`);
+      latencies.push(performance.now() - started);
+      peakRss = Math.max(peakRss, process.memoryUsage.rss());
+    }
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
@@ -77,7 +92,7 @@ async function main() {
   latencies.sort((a, b) => a - b);
   process.stdout.write(`${JSON.stringify({
     benchmark: 'synthetic_local_crm_http_in_memory_sheets', liveGoogleOrMetaCalls: 0,
-    leadsCreated: count, historyRowsCreated: count * 4,
+    leadsCreated: count, manualOutreachEventsRecorded: count, historyRowsCreated: count * 5,
     platform: `${process.platform}/${process.arch}`, host: os.hostname(), node: process.version,
     totalSystemMemoryBytes: os.totalmem(), elapsedMs: Math.round(elapsedMs),
     v8HeapLimitBytes: v8.getHeapStatistics().heap_size_limit,
