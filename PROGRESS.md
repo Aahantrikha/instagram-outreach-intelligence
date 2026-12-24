@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, compact Sheets row lookup
+
+Changed CRM writes to scan compact lead identity columns and history keys, then fetch the complete row only for a matched lead. This avoids reading every full lead row on each request while retaining fresh reads and no stale cache. Added regression coverage for range selection and selected-row fetches. Focused suites passed 18/18; full Node 24 constrained suite passed 128 with one expected Chrome skip. The corrected in-memory 1,000-lead/1,000-outreach benchmark improved from 34.7s to 10.6s (p95 25.94ms to 9.87ms); peak RSS stayed around 268MB. Existing-lead operations now incur an extra targeted Sheet read, so live Sheets latency remains a required check. Neo, live integrations, and Chrome E2E remain open.
+
 ## Latest continuation — 2026-12-24, constrained Node 24 stress run
 
 Completed the documented 1,000-lead benchmark on Node v24.24.0 with a 128 MiB old-space cap: 1,000 synthetic lead saves plus 1,000 manual outreach events and 5,000 history rows in 34.7 seconds; 25.94 ms p95 and 266.5 MB peak Node RSS. This is an in-memory Sheets run on the 32 GB MacBook Pro with no Chrome or network API, so the target Mac Neo and live Sheet behavior remain unverified.

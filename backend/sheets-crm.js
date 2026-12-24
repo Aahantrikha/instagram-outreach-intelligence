@@ -92,6 +92,41 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     };
   }
 
+  async function readMutationIndex() {
+    // Keep fresh reads for every write, but scan only the fields needed to
+    // identify rows. Fetch full profile fields only for the one matched lead.
+    const values = await sheets.batchGetValues([
+      "'Leads'!A:B",
+      "'MetricHistory'!A:A",
+      "'UsernameHistory'!A:D",
+      "'OutreachHistory'!A:A",
+      "'EnrichmentHistory'!A:F",
+    ]);
+    const leadRows = (values[0] || []).slice(1).map((row, position) => ({
+      lead_id: row[0] ?? '', username: row[1] ?? '', _sheetRow: position + 2,
+    })).filter(row => row.lead_id !== '' || row.username !== '');
+    const keyRows = (index, key) => (values[index] || []).slice(1).map((row, position) => ({
+      [key]: row[0] ?? '', _sheetRow: position + 2,
+    })).filter(row => row[key] !== '');
+    const partialRows = (index, schema) => (values[index] || []).slice(1).map((row, position) => ({
+      ...rowToObject(schema, row), _sheetRow: position + 2,
+    })).filter(row => Object.entries(row).some(([key, value]) => key !== '_sheetRow' && value !== ''));
+    return {
+      Leads: leadRows,
+      MetricHistory: keyRows(1, 'metric_observation_id'),
+      UsernameHistory: partialRows(2, SCHEMAS.UsernameHistory),
+      OutreachHistory: keyRows(3, 'outreach_id'),
+      EnrichmentHistory: partialRows(4, SCHEMAS.EnrichmentHistory),
+    };
+  }
+
+  async function readLeadRow(rowNumber) {
+    const values = await sheets.batchGetValues([`'Leads'!A${rowNumber}:${columnName(SCHEMAS.Leads.length)}${rowNumber}`]);
+    const row = values[0]?.[0];
+    if (!row || row.length === 0) throw new Error('Identity conflict: the selected lead row is empty; refresh the Sheet and retry');
+    return { ...rowToObject(SCHEMAS.Leads, row), _sheetRow: rowNumber };
+  }
+
   async function checkConnection() {
     const range = `'Leads'!A1:${columnName(SCHEMAS.Leads.length)}1`;
     const values = await sheets.batchGetValues([range]);
@@ -130,7 +165,7 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     if (isVerified !== '' && typeof isVerified !== 'boolean') throw new Error('Verified status must be true, false, or unknown');
     const capturedAt = validTimestamp(input.capturedAt, 'capturedAt', timestamp);
     const profileAt = validTimestamp(input.profileCapturedAt, 'profileCapturedAt', timestamp);
-    const tables = await readTabs();
+    const tables = await readMutationIndex();
     const leads = tables.Leads;
     const histories = tables.UsernameHistory;
     const currentMatches = leads.filter(row => String(row.username).toLowerCase() === username);
@@ -150,10 +185,11 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
       throw new Error('Identity conflict: current username is already assigned without matching verified history');
     }
     if (previous && historyMatches.some(row => String(row.lead_id) !== String(existing?.lead_id))) throw new Error('Identity conflict: username history points to another lead');
-    if (existing && accountId && existing.instagram_account_id && String(accountId) !== String(existing.instagram_account_id)) {
+    const old = existing ? await readLeadRow(existing._sheetRow) : {};
+    if (existing && String(old.lead_id) !== String(existing.lead_id)) throw new Error('Identity conflict: the selected lead changed while saving; refresh and retry');
+    if (existing && accountId && old.instagram_account_id && String(accountId) !== String(old.instagram_account_id)) {
       throw new Error('Identity conflict: confirmed Instagram account ID differs from the saved lead');
     }
-    const old = existing || {};
     const leadId = old.lead_id || id();
     const lead = {
       ...old,
@@ -255,11 +291,12 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     const outcome = cleanText(input.outcome, 120, 'Outcome');
     if (input.occurredAt == null || input.occurredAt === '') throw new Error('Outreach timestamp is required for retry-safe logging');
     const occurredAt = validTimestamp(input.occurredAt, 'occurredAt', '');
-    const tables = await readTabs();
+    const tables = await readMutationIndex();
     const matches = tables.Leads.filter(row => String(row.username || '').replace(/^@+/, '').toLowerCase() === username);
     if (matches.length > 1) throw new Error('Identity conflict: multiple lead rows match; review the Leads tab before retrying');
     if (!matches.length || !matches[0].lead_id) throw new Error('Lead not found; save the lead before recording outreach');
-    const existingLead = matches[0];
+    const existingLead = await readLeadRow(matches[0]._sheetRow);
+    if (String(existingLead.lead_id) !== String(matches[0].lead_id)) throw new Error('Identity conflict: the selected lead changed while logging outreach; refresh and retry');
     const leadId = String(existingLead.lead_id);
     const normalized = { leadId, username, eventType, channel, sentText, notes, outcome, occurredAt };
     let outreachId = `manual-${createHash('sha256').update(JSON.stringify(normalized)).digest('hex').slice(0, 32)}`;
@@ -315,15 +352,17 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) throw new Error('Request ID must be a stable 16 to 100 character idempotency key');
     if (!metaAccessToken || typeof fetchImpl !== 'function') throw new Error('Meta Business Discovery is not configured');
     if (!/^v\d+\.0$/.test(graphVersion)) throw new Error('Invalid Meta Graph API version');
-    const tables = await readTabs();
+    const tables = await readMutationIndex();
     const matches = tables.Leads.filter(row => String(row.username || '').replace(/^@+/, '').toLowerCase() === username);
     if (matches.length > 1) return { status: 'identity_conflict', reason: 'multiple_leads_for_username', username, requestId, matchCount: matches.length };
     if (!matches.length) return { status: 'lead_not_found', username, requestId };
     if (!matches[0].lead_id) return { status: 'identity_conflict', reason: 'lead_missing_stable_id', username, requestId };
-    const enrichmentKey = `${matches[0].lead_id}|${requestId}`;
+    const selectedLead = await readLeadRow(matches[0]._sheetRow);
+    if (String(selectedLead.lead_id) !== String(matches[0].lead_id)) return { status: 'identity_conflict', reason: 'lead_changed_during_lookup', username, requestId };
+    const enrichmentKey = `${selectedLead.lead_id}|${requestId}`;
     const previousEnrichment = tables.EnrichmentHistory.find(row => row.enrichment_request_id === enrichmentKey);
     if (previousEnrichment) {
-      return { status: previousEnrichment.status || 'updated', username, requestId, leadId: matches[0].lead_id, observedAt: previousEnrichment.completed_at || '' };
+      return { status: previousEnrichment.status || 'updated', username, requestId, leadId: selectedLead.lead_id, observedAt: previousEnrichment.completed_at || '' };
     }
     const url = new URL(`https://graph.facebook.com/${graphVersion}/${encodeURIComponent(accountId)}`);
     url.searchParams.set('fields', `business_discovery.username(${username}){id,username,biography,followers_count,media_count}`);
@@ -344,7 +383,7 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     const bio = typeof profile.biography === 'string' ? profile.biography.slice(0, 2200) : null;
     if (followerCount === null && postCount === null && profile.id == null && bio === null) return { status: 'unavailable', reason: 'no_supported_fields_returned', username, requestId };
     const observedAt = now();
-    const lead = { ...matches[0], updated_at: observedAt };
+    const lead = { ...selectedLead, updated_at: observedAt };
     const apply = (value, name, sourceField, timeField) => {
       if (value === null) return;
       lead[name] = value;
@@ -364,7 +403,7 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     lead.ratio_source = ratioAvailable ? (following === 0 ? 'not_calculable_zero_denominator' : 'derived_from_latest_known_counts') : 'unknown';
     lead.ratio_observed_at = ratioAvailable ? [lead.follower_observed_at, lead.following_observed_at].sort().at(-1) : '';
     const writes = [];
-    const leadRow = matches[0]._sheetRow;
+    const leadRow = selectedLead._sheetRow;
     for (const [metric, value] of [['followers', followerCount], ['posts', postCount]]) {
       if (value === null) continue;
       const key = `${lead.lead_id}|${metric}|${requestId}`;

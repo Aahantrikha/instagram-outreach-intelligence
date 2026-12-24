@@ -8,7 +8,11 @@ function fakeSheets(seed = {}) {
   const tabs = Object.fromEntries(Object.entries(SCHEMAS).map(([name, headers]) => [name, [headers, ...(seed[name] || [])]]));
   let writeCalls = 0;
   const sheets = {
-    async batchGetValues(ranges) { return ranges.map(range => structuredClone(tabs[/^'([^']+)'!/.exec(range)[1]])); },
+    async batchGetValues(ranges) { return ranges.map(range => {
+      const rows = structuredClone(tabs[/^'([^']+)'!/.exec(range)[1]]);
+      const rowRange = /!A(\d+):[A-Z]+(\d+)$/.exec(range);
+      return rowRange ? rows.slice(Number(rowRange[1]) - 1, Number(rowRange[2])) : rows;
+    }); },
     async batchWriteValues(writes) {
       writeCalls += 1;
       const parsed = writes.map(write => {

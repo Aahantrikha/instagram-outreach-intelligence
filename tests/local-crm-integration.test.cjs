@@ -14,6 +14,8 @@ function memorySheets() {
       return ranges.map(range => {
         const title = /^'(.+)'!/.exec(range)[1].replace(/''/g, "'");
         const rows = structuredClone(tabs[title] || []);
+        const rowRange = /!A(\d+):[A-Z]+(\d+)$/.exec(range);
+        if (rowRange) return rows.slice(Number(rowRange[1]) - 1, Number(rowRange[2]));
         return range.endsWith('!A:A') ? rows.map(row => row.slice(0, 1)) : rows;
       });
     },

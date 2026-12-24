@@ -56,6 +56,22 @@ test('new lead intake writes lead, confirmed metric history and unsent initial d
   assert.equal(record('OutreachHistory', fake.tabs.OutreachHistory[1]).sent_text, '');
 });
 
+test('lead writes scan compact identity columns and fetch full data only for the selected row', async () => {
+  const fake = fakeSheets();
+  const requested = [];
+  const batchGetValues = fake.sheets.batchGetValues;
+  fake.sheets.batchGetValues = async ranges => { requested.push([...ranges]); return batchGetValues(ranges); };
+  const crm = createSheetsCRM(fake.sheets, { id: () => 'lead-compact' });
+  await crm.saveLead({ username: 'compact.creator', displayName: 'First' });
+  assert.ok(requested[0].includes("'Leads'!A:B"));
+  assert.ok(!requested[0].some(range => range === `'Leads'!A1:${columnName(SCHEMAS.Leads.length)}`));
+  requested.length = 0;
+  await crm.saveLead({ username: 'compact.creator', displayName: 'Updated' });
+  assert.ok(requested[0].includes("'Leads'!A:B"));
+  assert.deepEqual(requested[1], [`'Leads'!A2:${columnName(SCHEMAS.Leads.length)}2`]);
+  assert.equal(record('Leads', fake.tabs.Leads[1]).display_name, 'Updated');
+});
+
 test('updates preserve blank fields and stable identity; confirmed rename is idempotent', async () => {
   const fake = fakeSheets();
   const crm = createSheetsCRM(fake.sheets, { now: () => '2026-12-15T10:00:00.000Z', id: () => 'lead-1' });

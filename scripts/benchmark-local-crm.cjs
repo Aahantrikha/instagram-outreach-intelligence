@@ -12,12 +12,19 @@ const { createSerialWriteQueue } = require('../backend/write-queue.js');
 
 function memorySheets() {
   const tabs = Object.fromEntries(Object.entries(SCHEMAS).map(([name, headers]) => [name, [headers]]));
+  const columnNumber = label => [...label].reduce((value, character) => value * 26 + character.charCodeAt(0) - 64, 0);
   return {
     async batchGetValues(ranges) {
       return ranges.map(range => {
         const title = /^'(.+)'!/.exec(range)[1].replace(/''/g, "'");
-        const values = structuredClone(tabs[title] || []);
-        return range.endsWith('!A:A') ? values.map(row => row.slice(0, 1)) : values;
+        const values = tabs[title] || [];
+        const match = /!([A-Z]+)(\d*):([A-Z]+)(\d*)$/.exec(range);
+        if (!match) return structuredClone(values);
+        const startRow = Number(match[2] || 1);
+        const endRow = Number(match[4] || values.length);
+        const startColumn = columnNumber(match[1]) - 1;
+        const endColumn = columnNumber(match[3]);
+        return values.slice(startRow - 1, endRow).map(row => structuredClone(row.slice(startColumn, endColumn)));
       });
     },
     async batchWriteValues(writes) {

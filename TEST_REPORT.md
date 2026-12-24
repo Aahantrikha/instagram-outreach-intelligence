@@ -1,5 +1,12 @@
 # Test report
 
+## Latest continuation — 2026-12-24, compact Sheets row lookup
+
+- CHANGE — CRM mutations now scan only the two lead identity columns and the minimum history fields required for duplicate detection. After finding a username, they fetch the complete current row for that one lead before preserving/updating it. This keeps each mutation fresh and avoids a full-sheet in-memory cache. Added a regression proving new-lead scans use `Leads!A:B` and existing-lead updates fetch only the selected row.
+- PASS — Node v24.24.0 serial constrained full suite: 128 passed, 0 failed, 1 skipped because Chrome for Testing was not configured. Focused Sheets CRM, local HTTP, and enrichment suites passed 18/18.
+- PASS WITH LIMIT — Repeated the 1,000-lead/1,000-outreach in-memory benchmark after correcting its mock to honor requested column ranges: 10,635 ms, 9.87 ms p95, 267,829,248 bytes peak Node RSS under a 128 MiB old-space cap. The immediately preceding implementation measured 34,709 ms and 25.94 ms p95. Both runs used Node v24.24.0 on the same 32 GB MacBook Pro. This is a synthetic local comparison; an existing-lead operation now makes an additional targeted Sheets read, so the effect on live Google latency is unverified.
+- NOT VERIFIED — 8 GB Mac Neo, combined Chrome/service footprint, live Sheets latency and read/write behavior, live Meta, and Chrome E2E in this run.
+
 ## Latest continuation — 2026-12-24, Node 24 constrained 1,000-lead stress run
 
 - PASS WITH LIMIT — Ran `NODE_OPTIONS=--max-old-space-size=128 /Applications/ChatGPT.app/Contents/Resources/node scripts/benchmark-local-crm.cjs 1000` on Node v24.24.0. The service created 1,000 synthetic leads and recorded 1,000 synthetic outreach events (5,000 history rows) in 34,709 ms; p50 23.17 ms, p95 25.94 ms, peak Node RSS 266,518,528 bytes. V8 heap limit was 320 MiB; only old-space was capped at 128 MiB.
