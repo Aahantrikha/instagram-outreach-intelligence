@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, acceptance pass and fresh benchmark
+
+Rechecked the current suite under a 128 MiB Node old-space cap: 127 passed, 0 failed, and the one Chrome for Testing E2E test skipped because no CFT executable was configured for this run. The existing report retains the separate Chrome-enabled 128/128 result. Ran the offline 250-lead/250-outreach HTTP benchmark: 1,250 history rows in 1.61 seconds, 92.7 MB peak Node RSS, and 4.35 ms p95 on the 32 GB MacBook Pro. The benchmark uses in-memory Sheets and makes no Google or Meta calls. Actual Sheets, Meta, toolbar activation, and 8 GB Mac Neo remain unverified.
+
 ## Latest continuation — 2026-12-24, browser suite under Node heap cap
 
 Ran the complete 128-test suite serially with official Chrome for Testing 159.0.8154.112 while limiting Node V8 old-space to 128 MiB: 128 passed, 0 failed, 0 skipped. This includes the local CRM browser flow, status check, lead retry, and sent-draft logging. Chrome and system memory were not capped; host was still the 32 GB MacBook Pro. Temporary CFT files were returned to Trash. Actual Neo, live Sheets, and Meta checks remain open.

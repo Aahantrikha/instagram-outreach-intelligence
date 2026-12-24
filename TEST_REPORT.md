@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, acceptance pass and fresh local benchmark
+
+- PASS — Re-ran `NODE_OPTIONS=--max-old-space-size=128 node --test --test-concurrency=1 tests/*.test.cjs`: 127 passed, 0 failed, 1 skipped. The sole skip was the Chrome for Testing browser case because `CHROME_FOR_TESTING_PATH` was not configured. This run covers synthetic profile/metric intake, manual outreach, idempotent retries, call notes, local Sheets adapter behavior, and reporting.
+- PASS WITH LIMIT — `node scripts/benchmark-local-crm.cjs 250` created 250 synthetic leads, recorded 250 synthetic manual outreach events, and wrote 1,250 in-memory history rows in 1,608 ms; p50 3.65 ms, p95 4.35 ms, peak Node RSS 92,678,872 bytes. Host: Darwin arm64 MacBook Pro, 32 GB, Node v26.15.0. The benchmark source confirms it does not read `.env` or call Google/Meta.
+- NOT VERIFIED — Live OAuth/Google Sheets creation and readback, live Meta, physical Chrome toolbar activation, and resource use on the 8 GB Mac Neo. This synthetic run does not satisfy the target-device requirement.
+
 ## Latest continuation — 2026-12-24, constrained-memory CFT suite
 
 - PASS — `NODE_OPTIONS=--max-old-space-size=128 CHROME_FOR_TESTING_PATH=<CFT 159.0.8154.112> node --test --test-concurrency=1 tests/*.test.cjs`: 128 tests, 128 passed, 0 failed, 0 skipped. The browser E2E exercised the updated extension UI and local CRM under the Node heap cap.
