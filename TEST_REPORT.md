@@ -1,5 +1,10 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Node 24 constrained 1,000-lead stress run
+
+- PASS WITH LIMIT — Ran `NODE_OPTIONS=--max-old-space-size=128 /Applications/ChatGPT.app/Contents/Resources/node scripts/benchmark-local-crm.cjs 1000` on Node v24.24.0. The service created 1,000 synthetic leads and recorded 1,000 synthetic outreach events (5,000 history rows) in 34,709 ms; p50 23.17 ms, p95 25.94 ms, peak Node RSS 266,518,528 bytes. V8 heap limit was 320 MiB; only old-space was capped at 128 MiB.
+- LIMIT — Darwin arm64, 32 GB MacBook Pro; in-memory Sheets; no Chrome, network API, or real prospect/message data. This provides a larger workload bound for the Node CRM path but does not prove the same performance or memory on the 8 GB Mac Neo or with live Sheets.
+
 ## Latest continuation — 2026-12-24, supported Node 24 runtime
 
 - PASS — Used the already-present `/Applications/ChatGPT.app/Contents/Resources/node` (v24.24.0; no installation) with `NODE_OPTIONS=--max-old-space-size=128 node --test --test-concurrency=1 tests/*.test.cjs`: 127 passed, 0 failed, 1 skipped. The Chrome for Testing E2E was skipped because no CFT executable path was configured. All other synthetic CRM, Sheets-client, workflow, and reporting tests passed.

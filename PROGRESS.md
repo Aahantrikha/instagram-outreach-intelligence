@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, constrained Node 24 stress run
+
+Completed the documented 1,000-lead benchmark on Node v24.24.0 with a 128 MiB old-space cap: 1,000 synthetic lead saves plus 1,000 manual outreach events and 5,000 history rows in 34.7 seconds; 25.94 ms p95 and 266.5 MB peak Node RSS. This is an in-memory Sheets run on the 32 GB MacBook Pro with no Chrome or network API, so the target Mac Neo and live Sheet behavior remain unverified.
+
 ## Latest continuation — 2026-12-24, supported Node runtime check
 
 Found Node v24.24.0 already bundled in the local ChatGPT app and used it without installing software. The complete synthetic suite passed 127 tests, failed none, and skipped the Chrome for Testing case because CFT was not configured. Under `--max-old-space-size=128`, the 250-lead/250-outreach benchmark took 1.71 seconds, with 143.2 MB peak Node RSS and 4.87 ms p95. This confirms the local CRM path under the documented Node runtime range on the 32 GB MacBook Pro; it does not verify the 8 GB Neo or live integrations.
