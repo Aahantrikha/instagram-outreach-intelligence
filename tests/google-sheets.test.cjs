@@ -72,13 +72,19 @@ test('batch reads encode each range, keep source row order, and return empty ran
 });
 
 test('batch writes use RAW values so user content cannot become a formula', async () => {
-  let request;
+  const requests = [];
   const api = client(async (url, options) => {
-    request = { url: new URL(url), options };
+    const request = { url: new URL(url), options };
+    requests.push(request);
+    if (options.method === 'GET') return Response.json({ sheets: [
+      { properties: { title: 'Leads', sheetId: 1, gridProperties: { rowCount: 1000 } } },
+    ] });
     return Response.json({ totalUpdatedRows: 1, totalUpdatedCells: 2 });
   });
   const result = await api.batchWriteValues([{ range: "'Leads'!A2:B2", values: [['lead-1', '=IMPORTXML("https://x", "//x")']] }]);
+  const request = requests.at(-1);
   assert.equal(result.totalUpdatedRows, 1);
+  assert.equal(requests.length, 2, 'the first write loads actual tab capacity once');
   assert.equal(request.options.method, 'POST');
   assert.equal(request.url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789/values:batchUpdate');
   assert.equal(request.options.headers['Content-Type'], 'application/json');
@@ -188,15 +194,37 @@ test('new workbook creation binds the returned ID before writing header rows', a
   const requests = [];
   const api = new GoogleSheetsClient({ getAccessToken: async () => token, apiRoot: 'http://127.0.0.1:9999/v4', fetchImpl: async (url, options) => {
     requests.push({ url: new URL(url), options });
-    return requests.length === 1
-      ? Response.json({ spreadsheetId: 'new_sheet_id_0123456789', spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/new_sheet_id_0123456789/edit' })
-      : Response.json({ totalUpdatedRows: 1 });
+    if (requests.length === 1) return Response.json({ spreadsheetId: 'new_sheet_id_0123456789', spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/new_sheet_id_0123456789/edit' });
+    if (options.method === 'GET') return Response.json({ sheets: [
+      { properties: { title: 'Leads', sheetId: 1, gridProperties: { rowCount: 1000 } } },
+    ] });
+    return Response.json({ totalUpdatedRows: 1 });
   } });
   const result = await createNewWorkbook(api, 'CRM', [{ title: 'Leads', headers: ['lead_id', 'username'] }]);
   assert.equal(api.spreadsheetId, result.spreadsheetId);
   assert.equal(requests[0].url.pathname, '/v4/spreadsheets');
-  assert.equal(requests[1].url.pathname, '/v4/spreadsheets/new_sheet_id_0123456789/values:batchUpdate');
-  assert.equal(JSON.parse(requests[1].options.body).data[0].range, "'Leads'!A1:B1");
+  assert.equal(requests[1].options.method, 'GET');
+  assert.equal(requests[2].url.pathname, '/v4/spreadsheets/new_sheet_id_0123456789/values:batchUpdate');
+  assert.equal(JSON.parse(requests[2].options.body).data[0].range, "'Leads'!A1:B1");
+});
+
+test('writes to a resized tab use its actual row count before extending the grid', async () => {
+  const calls = [];
+  const api = client(async (url, options) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, options });
+    if (options.method === 'GET') return Response.json({ sheets: [
+      { properties: { title: 'Leads', sheetId: 11, gridProperties: { rowCount: 1 } } },
+    ] });
+    return Response.json({ totalUpdatedRows: 1 });
+  });
+  await api.batchWriteValues([{ range: "'Leads'!A2:AO2", values: [['lead-id']] }]);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789:batchUpdate');
+  assert.deepEqual(JSON.parse(calls[1].options.body).requests, [
+    { appendDimension: { sheetId: 11, dimension: 'ROWS', length: 1 } },
+  ]);
+  assert.equal(calls[2].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789/values:batchUpdate');
 });
 
 test('retries only transient statuses with bounded backoff and never leaks provider bodies', async () => {

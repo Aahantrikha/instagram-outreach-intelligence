@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, CRM acceptance recheck and resized tabs
+
+Reviewed the requested Instagram prospect workflow evidence: synthetic extension-to-local-service intake persists available profile fields and a follower observation with provenance, manual outreach events are recorded with stable retry IDs, and the Sheets CRM maps these records to workbook tabs. Focused Google Sheets tests passed 15/15, including a new resized-tab case where metadata reports one row and the client appends one row before writing row 2. Full Node v24.24.0 serial suite under a 128 MiB V8 old-space cap passed 132, failed 0, skipped 1 because Chrome for Testing was not configured in this run. Existing separate CFT full browser evidence is recorded below. No credentials, real prospects, messages, live Meta/Google calls, installation, or deployment were used. Live Meta and Google OAuth/Sheets remain unverified; the actual 8 GB Mac Neo is not available for measurement.
+
 ## Latest continuation — 2026-12-24, OAuth loopback and PKCE correction
 
 Reviewed Google's current Desktop OAuth guide and found that the local flow used a path-suffixed loopback redirect and lacked PKCE. Changed the redirect to the bare `http://127.0.0.1:<port>` URL and added a per-request S256 verifier/challenge. OAuth tests passed 2/2; full Node 24 constrained suite passed 131 with one expected Chrome skip. No real client, credentials, consent, or Google API call was available or used.

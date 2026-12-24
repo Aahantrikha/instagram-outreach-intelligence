@@ -39,6 +39,8 @@ class GoogleSheetsClient {
     this.sleep = sleep;
     this.random = random;
     this.gridRows = new Map();
+    this.gridSheetIds = new Map();
+    this.gridMetadataLoaded = false;
   }
 
   spreadsheetPath(suffix) {
@@ -167,22 +169,30 @@ class GoogleSheetsClient {
       if (!Number.isSafeInteger(row) || row < 1) throw new Error('Invalid Google Sheets row number');
       requiredRows.set(title, Math.max(requiredRows.get(title) || 0, row));
     }
-    if (![...requiredRows].some(([title, row]) => row > (this.gridRows.get(title) || 1000))) return;
-
-    const metadata = await this.getSpreadsheetMetadata();
+    if (requiredRows.size === 0) return;
+    if (!this.gridMetadataLoaded) {
+      const metadata = await this.getSpreadsheetMetadata();
+      for (const sheet of metadata.sheets || []) {
+        const properties = sheet.properties || {};
+        if (typeof properties.title === 'string' && Number.isSafeInteger(properties.sheetId)
+          && Number.isSafeInteger(properties.gridProperties?.rowCount)) {
+          this.gridRows.set(properties.title, properties.gridProperties.rowCount);
+          this.gridSheetIds.set(properties.title, properties.sheetId);
+        }
+      }
+      this.gridMetadataLoaded = true;
+    }
     const requests = [];
     const updates = [];
     for (const [title, needed] of requiredRows) {
-      const properties = (metadata.sheets || []).map(sheet => sheet.properties || {}).find(sheet => sheet.title === title);
-      if (!properties || !Number.isSafeInteger(properties.sheetId) || !Number.isSafeInteger(properties.gridProperties?.rowCount)) {
+      const current = this.gridRows.get(title);
+      const sheetId = this.gridSheetIds.get(title);
+      if (!Number.isSafeInteger(current) || !Number.isSafeInteger(sheetId)) {
         throw new Error(`Google Sheet tab metadata is missing for ${title}`);
       }
-      const current = properties.gridProperties.rowCount;
       if (needed > current) {
-        requests.push({ appendDimension: { sheetId: properties.sheetId, dimension: 'ROWS', length: needed - current } });
+        requests.push({ appendDimension: { sheetId, dimension: 'ROWS', length: needed - current } });
         updates.push([title, needed]);
-      } else {
-        this.gridRows.set(title, current);
       }
     }
     if (requests.length) {
