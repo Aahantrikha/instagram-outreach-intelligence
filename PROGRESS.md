@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, supported Node runtime check
+
+Found Node v24.24.0 already bundled in the local ChatGPT app and used it without installing software. The complete synthetic suite passed 127 tests, failed none, and skipped the Chrome for Testing case because CFT was not configured. Under `--max-old-space-size=128`, the 250-lead/250-outreach benchmark took 1.71 seconds, with 143.2 MB peak Node RSS and 4.87 ms p95. This confirms the local CRM path under the documented Node runtime range on the 32 GB MacBook Pro; it does not verify the 8 GB Neo or live integrations.
+
 ## Latest continuation — 2026-12-24, acceptance pass and fresh benchmark
 
 Rechecked the current suite under a 128 MiB Node old-space cap: 127 passed, 0 failed, and the one Chrome for Testing E2E test skipped because no CFT executable was configured for this run. The existing report retains the separate Chrome-enabled 128/128 result. Ran the offline 250-lead/250-outreach HTTP benchmark: 1,250 history rows in 1.61 seconds, 92.7 MB peak Node RSS, and 4.35 ms p95 on the 32 GB MacBook Pro. The benchmark uses in-memory Sheets and makes no Google or Meta calls. Actual Sheets, Meta, toolbar activation, and 8 GB Mac Neo remain unverified.

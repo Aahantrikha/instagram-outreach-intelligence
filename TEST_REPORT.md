@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, supported Node 24 runtime
+
+- PASS — Used the already-present `/Applications/ChatGPT.app/Contents/Resources/node` (v24.24.0; no installation) with `NODE_OPTIONS=--max-old-space-size=128 node --test --test-concurrency=1 tests/*.test.cjs`: 127 passed, 0 failed, 1 skipped. The Chrome for Testing E2E was skipped because no CFT executable path was configured. All other synthetic CRM, Sheets-client, workflow, and reporting tests passed.
+- PASS WITH LIMIT — The same Node 24 runtime ran `scripts/benchmark-local-crm.cjs 250` under the 128 MiB old-space cap: 250 synthetic leads, 250 outreach events, 1,250 in-memory history rows in 1,709 ms; p50 3.68 ms, p95 4.87 ms, peak Node RSS 143,196,160 bytes. Host was a 32 GB MacBook Pro. No Google/Meta calls or real data.
+- NOT VERIFIED — This confirms the tested code path on supported Node 24 but not Chrome integration in this run, live Sheets, Meta, or combined Chrome/service behavior on the 8 GB Mac Neo.
+
 ## Latest continuation — 2026-12-24, acceptance pass and fresh local benchmark
 
 - PASS — Re-ran `NODE_OPTIONS=--max-old-space-size=128 node --test --test-concurrency=1 tests/*.test.cjs`: 127 passed, 0 failed, 1 skipped. The sole skip was the Chrome for Testing browser case because `CHROME_FOR_TESTING_PATH` was not configured. This run covers synthetic profile/metric intake, manual outreach, idempotent retries, call notes, local Sheets adapter behavior, and reporting.
