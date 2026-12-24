@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, constrained-memory CFT suite
+
+- PASS — `NODE_OPTIONS=--max-old-space-size=128 CHROME_FOR_TESTING_PATH=<CFT 159.0.8154.112> node --test --test-concurrency=1 tests/*.test.cjs`: 128 tests, 128 passed, 0 failed, 0 skipped. The browser E2E exercised the updated extension UI and local CRM under the Node heap cap.
+- LIMIT — This caps only the Node/V8 heap. Chrome and total system memory were not capped; the host remains a 32 GB MacBook Pro, not the 8 GB Mac Neo. All Sheet state was in memory; no Google/Meta API or real message was used.
+- CLEANUP — The temporary CFT folder was returned to macOS Trash after the run; its path is absent from `/tmp`.
+
 ## Latest continuation — 2026-12-24, call-note tracking regression
 
 - PASS — The direct CRM logs a call note with `event_type=call_note`, leaves `sent_text` blank, does not update the lead's sent-contact timestamp/status, and does not count it as a draft or send. Focused Sheets CRM tests: 11/11.

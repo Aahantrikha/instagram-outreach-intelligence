@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, browser suite under Node heap cap
+
+Ran the complete 128-test suite serially with official Chrome for Testing 159.0.8154.112 while limiting Node V8 old-space to 128 MiB: 128 passed, 0 failed, 0 skipped. This includes the local CRM browser flow, status check, lead retry, and sent-draft logging. Chrome and system memory were not capped; host was still the 32 GB MacBook Pro. Temporary CFT files were returned to Trash. Actual Neo, live Sheets, and Meta checks remain open.
+
 ## Latest continuation — 2026-12-24, call-note regression coverage
 
 Added a direct CRM test proving a call note remains a non-send event, does not count as a sent draft, and does not change the lead's sent-contact timestamp/status. Focused store tests passed 11/11; full local suite passed 127/128 with no failures and one expected CFT skip (the earlier CFT-enabled run passed 127/127 before this test-only addition). Shell safety remains 6/6.
