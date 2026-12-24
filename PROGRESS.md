@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, supported-runtime browser E2E
+
+Ran official Chrome for Testing 159.0.8154.112 with Node 24.24.0 after the latest Sheets and backend changes. Full serial suite passed 132/132 with no skips under the 128 MiB V8 old-space cap. The synthetic browser flow passed through authenticated header preflight, lead retry, and manual saved-draft-to-sent logging. Temporary browser files were removed after the process exited. Live Google/Meta, toolbar activation, and the 8 GB Mac Neo remain unverified.
+
 ## Latest continuation — 2026-12-24, validate before structural changes
 
 Reordered Sheets batch validation so an oversized out-of-grid payload cannot append rows before being rejected. A regression confirms there are zero API calls in that case. Google Sheets tests passed 14/14; full constrained Node 24 suite passed 131, failed 0, with one expected Chrome E2E skip.

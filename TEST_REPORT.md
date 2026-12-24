@@ -1,5 +1,12 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Node 24 and Chrome for Testing full E2E
+
+- PASS — Re-downloaded official Chrome for Testing macOS ARM64 159.0.8154.112 to a temporary folder, confirmed its binary version, and ran the complete suite using the already-present Node v24.24.0 with a 128 MiB old-space cap: 132 passed, 0 failed, 0 skipped. This is the first no-skip full run after the compact read and Sheet grid-growth changes.
+- PASS — Browser E2E used an isolated temporary profile and synthetic in-memory Sheets. It verified the authenticated Leads-header preflight, lead save/retry, manual outreach, and saved-draft-to-sent flow. DevTools granted loopback access to the isolated extension origin. No Google/Meta call, real data, credential, or message was used.
+- CLEANUP — The test process exited; the task-scoped Chrome archive and extracted files were removed from `/tmp`.
+- NOT VERIFIED — Live Sheets/OAuth, Meta, physical toolbar activation, and actual 8 GB Mac Neo resource use.
+
 ## Latest continuation — 2026-12-24, payload validation before grid mutation
 
 - FIX — Moved row-capacity expansion after full values-batch validation. Oversized data targeting a row beyond the current grid is now rejected before any metadata or workbook mutation request.
