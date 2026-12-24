@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Google Desktop OAuth loopback and PKCE
+
+- FIX — Updated the Desktop OAuth callback to use Google's documented bare loopback URI (`http://127.0.0.1:<port>`) instead of a path-suffixed URI, and implemented S256 PKCE with a per-request high-entropy verifier included at code exchange. Google states that desktop apps should use a random loopback port and that installed apps must always use PKCE in its [OAuth 2.0 for Desktop Apps guide](https://developers.google.com/identity/protocols/oauth2/native-app?hl=en).
+- PASS — OAuth unit tests verify the bare redirect, S256 challenge, verifier-to-challenge hash match, callback state, and code exchange. Focused suite: 2/2. Full Node v24.24.0 suite under a 128 MiB old-space cap: 131 passed, 0 failed, 1 skipped (Chrome for Testing not configured in this run).
+- NOT VERIFIED — No real OAuth client was available; no Google login, consent, or live Sheet request was attempted. The previous 132/132 CFT E2E run remains applicable to the browser/CRM code path, but did not exercise OAuth.
+
 ## Latest continuation — 2026-12-24, Node 24 and Chrome for Testing full E2E
 
 - PASS — Re-downloaded official Chrome for Testing macOS ARM64 159.0.8154.112 to a temporary folder, confirmed its binary version, and ran the complete suite using the already-present Node v24.24.0 with a 128 MiB old-space cap: 132 passed, 0 failed, 0 skipped. This is the first no-skip full run after the compact read and Sheet grid-growth changes.

@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, OAuth loopback and PKCE correction
+
+Reviewed Google's current Desktop OAuth guide and found that the local flow used a path-suffixed loopback redirect and lacked PKCE. Changed the redirect to the bare `http://127.0.0.1:<port>` URL and added a per-request S256 verifier/challenge. OAuth tests passed 2/2; full Node 24 constrained suite passed 131 with one expected Chrome skip. No real client, credentials, consent, or Google API call was available or used.
+
 ## Latest continuation — 2026-12-24, supported-runtime browser E2E
 
 Ran official Chrome for Testing 159.0.8154.112 with Node 24.24.0 after the latest Sheets and backend changes. Full serial suite passed 132/132 with no skips under the 128 MiB V8 old-space cap. The synthetic browser flow passed through authenticated header preflight, lead retry, and manual saved-draft-to-sent logging. Temporary browser files were removed after the process exited. Live Google/Meta, toolbar activation, and the 8 GB Mac Neo remain unverified.

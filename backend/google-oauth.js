@@ -57,11 +57,13 @@ function openBrowser(url) {
 async function authorizeGoogleSheets({ clientId, clientSecret, fetchImpl = globalThis.fetch, launchBrowser = openBrowser, timeoutMs = 180_000 } = {}) {
   if (!hasConfiguredOAuthClient(clientId, clientSecret) || typeof fetchImpl !== 'function') throw new Error('Set the configured Google OAuth Desktop client ID and secret in backend/.env first');
   const state = crypto.randomBytes(32).toString('hex');
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto.createHash('sha256').update(codeVerifier, 'ascii').digest('base64url');
   let resolveCode; let rejectCode; let settled = false;
   const result = new Promise((resolve, reject) => { resolveCode = resolve; rejectCode = reject; });
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
-    if (url.pathname !== '/oauth2callback') { res.writeHead(404).end(); return; }
+    if (url.pathname !== '/') { res.writeHead(404).end(); return; }
     const returnedState = url.searchParams.get('state') || '';
     const stateOk = returnedState.length === state.length && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(returnedState));
     if (!stateOk) { res.writeHead(400).end('Invalid OAuth state. You can close this tab.'); if (!settled) { settled = true; rejectCode(new Error('Google OAuth state verification failed')); } return; }
@@ -78,9 +80,13 @@ async function authorizeGoogleSheets({ clientId, clientSecret, fetchImpl = globa
   server.on('error', () => { if (!settled) { settled = true; rejectCode(new Error('Could not start the temporary Google OAuth callback listener')); } });
   await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', error => error ? reject(error) : resolve()));
   const address = server.address();
-  const redirectUri = `http://127.0.0.1:${address.port}/oauth2callback`;
+  const redirectUri = `http://127.0.0.1:${address.port}`;
   const authorizationUrl = new URL(AUTH_URL);
-  authorizationUrl.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: SHEETS_SCOPE, access_type: 'offline', prompt: 'consent', state }).toString();
+  authorizationUrl.search = new URLSearchParams({
+    client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: SHEETS_SCOPE,
+    access_type: 'offline', prompt: 'consent', state,
+    code_challenge: codeChallenge, code_challenge_method: 'S256',
+  }).toString();
   const timeout = setTimeout(() => { if (!settled) { settled = true; rejectCode(new Error('Google OAuth authorization timed out')); } }, timeoutMs);
   timeout.unref?.();
   try {
@@ -92,7 +98,7 @@ async function authorizeGoogleSheets({ clientId, clientSecret, fetchImpl = globa
       response = await fetchImpl(TOKEN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, code_verifier: codeVerifier, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
         signal: AbortSignal.timeout(15_000),
       });
     } catch { throw new Error('Google OAuth code exchange failed due to a network error'); }

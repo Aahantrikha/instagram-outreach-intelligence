@@ -58,7 +58,7 @@ test('desktop authorization uses a loopback callback, state and spreadsheet scop
     authorizationUrl = new URL(url);
     const redirect = new URL(authorizationUrl.searchParams.get('redirect_uri'));
     const state = authorizationUrl.searchParams.get('state');
-    queueMicrotask(() => fetch(`${redirect.origin}/oauth2callback?${new URLSearchParams({ code: 'synthetic-auth-code', state })}`));
+    queueMicrotask(() => fetch(`${redirect.origin}/?${new URLSearchParams({ code: 'synthetic-auth-code', state })}`));
   };
   originalWrite = process.stdout.write;
   let printed = '';
@@ -69,7 +69,11 @@ test('desktop authorization uses a loopback callback, state and spreadsheet scop
   } finally { process.stdout.write = originalWrite; }
   assert.equal(authorizationUrl.searchParams.get('scope'), SHEETS_SCOPE);
   assert.equal(authorizationUrl.searchParams.get('access_type'), 'offline');
-  assert.match(authorizationUrl.searchParams.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+\/oauth2callback$/);
+  assert.match(authorizationUrl.searchParams.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.equal(authorizationUrl.searchParams.get('code_challenge_method'), 'S256');
+  const verifier = new URLSearchParams(exchangeRequest.options.body).get('code_verifier');
+  assert.match(verifier, /^[A-Za-z0-9._~-]{43,128}$/);
+  assert.equal(authorizationUrl.searchParams.get('code_challenge'), require('node:crypto').createHash('sha256').update(verifier, 'ascii').digest('base64url'));
   assert.equal(exchangeRequest.url, TOKEN_URL);
   assert.equal(new URLSearchParams(exchangeRequest.options.body).get('code'), 'synthetic-auth-code');
   assert.match(printed, /Authorize Google Sheets/);
