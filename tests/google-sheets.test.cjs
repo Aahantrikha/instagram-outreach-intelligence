@@ -91,6 +91,37 @@ test('batch writes use RAW values so user content cannot become a formula', asyn
   await assert.rejects(api.batchWriteValues([{ range: 'Leads!A:A', values: [['x'.repeat(MAX_BATCH_BYTES)] ] }]), /1.8 MB/);
 });
 
+test('out-of-grid CRM writes extend only the required sheet rows before values are written', async () => {
+  const calls = [];
+  const api = client(async (url, options) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, options });
+    if (parsed.pathname.endsWith('/values:batchGet') === false && options.method === 'GET') {
+      return Response.json({ sheets: [
+        { properties: { title: 'Leads', sheetId: 11, gridProperties: { rowCount: 1000 } } },
+        { properties: { title: 'MetricHistory', sheetId: 12, gridProperties: { rowCount: 1000 } } },
+      ] });
+    }
+    return Response.json({ totalUpdatedRows: 2 });
+  });
+  const writes = [
+    { range: "'Leads'!A1001:AO1001", values: [['lead-id']] },
+    { range: "'MetricHistory'!A4001:J4001", values: [['metric-id']] },
+  ];
+  await api.batchWriteValues(writes);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].options.method, 'GET');
+  assert.equal(calls[0].url.searchParams.get('fields'), 'sheets.properties(title,sheetId,gridProperties(rowCount))');
+  assert.equal(calls[1].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789:batchUpdate');
+  assert.deepEqual(JSON.parse(calls[1].options.body).requests, [
+    { appendDimension: { sheetId: 11, dimension: 'ROWS', length: 1 } },
+    { appendDimension: { sheetId: 12, dimension: 'ROWS', length: 3001 } },
+  ]);
+  assert.equal(calls[2].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789/values:batchUpdate');
+  await api.batchWriteValues(writes);
+  assert.equal(calls.length, 4, 'cached grid capacity avoids repeated metadata reads');
+});
+
 test('workbook metadata and structure updates use authenticated Google endpoints', async () => {
   const calls = [];
   const api = client(async (url, options) => {
@@ -100,7 +131,7 @@ test('workbook metadata and structure updates use authenticated Google endpoints
   assert.equal((await api.getSpreadsheetMetadata()).sheets[0].properties.title, 'Leads');
   await api.batchUpdateSpreadsheet([{ addSheet: { properties: { title: 'MetricHistory' } } }]);
   assert.match(calls[0].url.pathname, /\/spreadsheets\/test_sheet_id_0123456789$/);
-  assert.equal(calls[0].url.searchParams.get('fields'), 'sheets.properties(title,sheetId)');
+  assert.equal(calls[0].url.searchParams.get('fields'), 'sheets.properties(title,sheetId,gridProperties(rowCount))');
   assert.equal(calls[1].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789:batchUpdate');
   assert.equal(calls[1].options.method, 'POST');
   await assert.rejects(api.batchUpdateSpreadsheet([]), /1 to 100/);

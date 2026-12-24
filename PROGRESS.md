@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, Google Sheets grid growth
+
+Closed the 1,000-row tab-capacity gap for direct API writes. The client now checks grid metadata only when a write goes past row 1,000/current known capacity and extends the affected tab before writing. A synthetic test covers Leads row 1,001 and MetricHistory row 4,001 and confirms a repeat write avoids another metadata read. Full constrained Node 24 suite passed 129 with one expected Chrome E2E skip. Live dimension growth/writeback still requires the user's Google OAuth and new disposable Sheet.
+
 ## Latest continuation — 2026-12-24, compact Sheets row lookup
 
 Changed CRM writes to scan compact lead identity columns and history keys, then fetch the complete row only for a matched lead. This avoids reading every full lead row on each request while retaining fresh reads and no stale cache. Added regression coverage for range selection and selected-row fetches. Focused suites passed 18/18; full Node 24 constrained suite passed 128 with one expected Chrome skip. The corrected in-memory 1,000-lead/1,000-outreach benchmark improved from 34.7s to 10.6s (p95 25.94ms to 9.87ms); peak RSS stayed around 268MB. Existing-lead operations now incur an extra targeted Sheet read, so live Sheets latency remains a required check. Neo, live integrations, and Chrome E2E remain open.

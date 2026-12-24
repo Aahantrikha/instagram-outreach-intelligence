@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Google Sheets grid growth
+
+- FIX — New and newly initialized CRM tabs start with 1,000 rows, while metric and outreach histories can exceed that at ordinary lead counts. `GoogleSheetsClient.batchWriteValues` now checks metadata only when a target row exceeds the default/current 1,000-row capacity, appends exactly the required rows with `appendDimension`, then writes values. Per-process capacity caching avoids repeated metadata calls. No extra metadata request is made for normal writes.
+- PASS — Synthetic Google Sheets client test verifies simultaneous Leads row 1,001 and MetricHistory row 4,001 growth, exact append lengths, ordering before the values write, and no repeated metadata request. Full Node v24.24.0 constrained suite: 129 passed, 0 failed, 1 skipped because Chrome for Testing was not configured.
+- NOT VERIFIED — The dimension-growth test uses a mocked Google API. The new-spreadsheet live path, existing workbook growth, and row-4,001 write/readback remain unverified until OAuth and a disposable CRM Sheet are available.
+
 ## Latest continuation — 2026-12-24, compact Sheets row lookup
 
 - CHANGE — CRM mutations now scan only the two lead identity columns and the minimum history fields required for duplicate detection. After finding a username, they fetch the complete current row for that one lead before preserving/updating it. This keeps each mutation fresh and avoids a full-sheet in-memory cache. Added a regression proving new-lead scans use `Leads!A:B` and existing-lead updates fetch only the selected row.

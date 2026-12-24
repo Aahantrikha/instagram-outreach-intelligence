@@ -38,6 +38,7 @@ class GoogleSheetsClient {
     this.maxRetries = maxRetries;
     this.sleep = sleep;
     this.random = random;
+    this.gridRows = new Map();
   }
 
   spreadsheetPath(suffix) {
@@ -66,7 +67,7 @@ class GoogleSheetsClient {
 
   async getSpreadsheetMetadata() {
     if (!this.spreadsheetId) throw new Error('A Google spreadsheet ID is required for this request');
-    const query = new URLSearchParams({ fields: 'sheets.properties(title,sheetId)' });
+    const query = new URLSearchParams({ fields: 'sheets.properties(title,sheetId,gridProperties(rowCount))' });
     return this.request(`${this.apiRoot}/spreadsheets/${encodeURIComponent(this.spreadsheetId)}?${query}`);
   }
 
@@ -147,12 +148,47 @@ class GoogleSheetsClient {
         throw new Error('Invalid spreadsheet write range or values');
       }
     }
+    await this.ensureWriteCapacity(data);
     const body = {
       valueInputOption: 'RAW',
       data: data.map(({ range, values }) => ({ range, majorDimension: 'ROWS', values })),
     };
     if (Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_BATCH_BYTES) throw new Error('Google Sheets batch exceeds the 1.8 MB safety limit');
     return this.request(`${this.spreadsheetPath('values:batchUpdate')}`, { method: 'POST', body });
+  }
+
+  async ensureWriteCapacity(data) {
+    const requiredRows = new Map();
+    for (const item of data) {
+      const match = /^'((?:[^']|'')+)'![A-Z]+(\d+):[A-Z]+(\d+)$/.exec(item.range);
+      if (!match) continue;
+      const title = match[1].replace(/''/g, "'");
+      const row = Math.max(Number(match[2]), Number(match[3]));
+      if (!Number.isSafeInteger(row) || row < 1) throw new Error('Invalid Google Sheets row number');
+      requiredRows.set(title, Math.max(requiredRows.get(title) || 0, row));
+    }
+    if (![...requiredRows].some(([title, row]) => row > (this.gridRows.get(title) || 1000))) return;
+
+    const metadata = await this.getSpreadsheetMetadata();
+    const requests = [];
+    const updates = [];
+    for (const [title, needed] of requiredRows) {
+      const properties = (metadata.sheets || []).map(sheet => sheet.properties || {}).find(sheet => sheet.title === title);
+      if (!properties || !Number.isSafeInteger(properties.sheetId) || !Number.isSafeInteger(properties.gridProperties?.rowCount)) {
+        throw new Error(`Google Sheet tab metadata is missing for ${title}`);
+      }
+      const current = properties.gridProperties.rowCount;
+      if (needed > current) {
+        requests.push({ appendDimension: { sheetId: properties.sheetId, dimension: 'ROWS', length: needed - current } });
+        updates.push([title, needed]);
+      } else {
+        this.gridRows.set(title, current);
+      }
+    }
+    if (requests.length) {
+      await this.batchUpdateSpreadsheet(requests);
+      for (const [title, rowCount] of updates) this.gridRows.set(title, rowCount);
+    }
   }
 }
 
