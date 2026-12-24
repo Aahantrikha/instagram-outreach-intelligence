@@ -10,7 +10,7 @@
 - [x] Port context-aware draft personalization using verified profile, prior contact context, confirmed timing, and allowlisted configuration; representative output is checked against the n8n source.
 - [x] Port official Business Discovery profile enrichment into the local CRM, including field provenance, metric history, and idempotent request history; keep the n8n workflow optional.
 - [ ] Add `META_APP_SECRET` and `META_VERIFY_TOKEN` to the protected local environment only after Google Sheets is configured; configure and security-test a public HTTPS proxy before enabling Meta callback delivery.
-- [x] Earlier Chrome for Testing E2E passed 120/120 before the read-only `/api/status` addition. Current popup and local HTTP integration verify the status route with fake Sheets. The browser fixture now includes saved-draft-to-sent UI assertions; current CFT rerun remains pending because no binary is present. Physical toolbar activation remains unverified.
+- [x] Chrome for Testing 159.0.8154.112 E2E passed after the read-only `/api/status` addition and manual outreach UI changes; full suite passed 127/127 with no skips. The fixture uses in-memory Sheets and grants loopback access through DevTools. Physical toolbar activation remains unverified.
 - [ ] Measure actual runtime/resource use on the target Mac Neo with 8 GB RAM. Node 24.24.0 offline mock runs measured 143.7 MB peak RSS for 250 leads and 271.3 MB for 1,000 leads/4,000 history rows under a 128 MiB V8 old-space cap on a 32 GiB MacBook Pro; neither includes combined Chrome, live Sheets latency, or the target device.
 
 ## Verified

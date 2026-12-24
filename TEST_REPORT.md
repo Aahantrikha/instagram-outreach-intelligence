@@ -1,5 +1,12 @@
 # Test report
 
+## Latest continuation — 2026-12-24, Chrome E2E and full CFT run
+
+- PASS — Downloaded official Chrome for Testing macOS ARM64 159.0.8154.112 to a task-scoped temporary folder, confirmed the binary version, and ran `tests/chrome-e2e.test.cjs`: 1 passed, 0 failed, 0 skipped. The synthetic popup-to-loopback test covered the authenticated Leads-header check, lead capture/retry, manual outreach UI, and marking the saved initial draft sent in the same row with the lead contact timestamp. Browser permission was granted through DevTools to the isolated extension origin.
+- PASS — Full suite with `CHROME_FOR_TESTING_PATH` set to that CFT binary: 127 passed, 0 failed, 0 skipped. `sh tests/ops-safety.sh`: 6 assertions; `git diff --check` passed.
+- FIXED — The browser fixture now exposes the read-only Sheets preflight that the popup checks before lead capture. The stale wait assertion was corrected to wait for the authenticated Google Sheets status.
+- CLEANUP — The task-scoped CFT folder was moved to macOS Trash after the run. No credentials, real prospect data, Google/Meta calls, or external messages were used. This does not verify live Sheets, Meta, physical toolbar activation, or the 8 GB Mac Neo.
+
 ## Latest continuation — 2026-12-24, direct manual outreach logging
 
 - PASS — Added authenticated `POST /api/outreach` and popup recording for human-sent messages, call notes, and other outreach actions. New sends use content-derived IDs for exact retry deduplication, update `last_contacted_at`, and move only `new` leads to `contacted`; no API sends a message.

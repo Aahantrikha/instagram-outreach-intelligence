@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, complete Chrome E2E and full suite
+
+Ran the updated extension flow in official Chrome for Testing 159.0.8154.112 using an isolated temporary profile and in-memory Sheets. The browser test passed through the authenticated status check, lead save/retry, and manual saved-draft-to-sent logging. The complete suite then passed 127/127 with no skips; macOS shell safety passed 6/6. Fixed a stale status assertion and added `checkConnection` to the test CRM wrapper. The CFT files were moved to macOS Trash after testing. This remains synthetic evidence: live Google Sheets/Meta, actual 8 GB Mac Neo performance, and physical toolbar interaction are open.
+
 ## Latest continuation — 2026-12-24, direct manual outreach tracking
 
 Closed a workflow gap in the direct CRM: the popup can now record a message a person already sent, a call note, or another outreach action. Authenticated local writes are idempotent for exact retries, update `last_contacted_at`, and never send messages. A saved initial draft can be marked sent in place, preserving the draft and supporting draft-to-send reporting; the synthetic reporting check gives one sent draft, zero pending, and a 100% rate. Fake Sheets/API/popup focused coverage passes; full suite is 126 passed, 0 failed, 1 skipped (Chrome for Testing not configured). The updated browser fixture remains unverified: branded Chrome 159.0.8154.113 did not load the unpacked extension, and CFT is unavailable. Live Google, Meta, and actual Mac Neo checks remain open.

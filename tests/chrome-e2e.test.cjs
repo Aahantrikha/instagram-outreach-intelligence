@@ -340,6 +340,7 @@ test('Chrome for Testing saves and retries a lead through the direct local CRM',
       return actualCrm.saveLead(input);
     },
     recordOutreach: input => actualCrm.recordOutreach(input),
+    checkConnection: () => actualCrm.checkConnection(),
     readTabs: () => actualCrm.readTabs(),
   };
   crmServer = createCrmServer({ crm, token: API_TOKEN, extensionId, enqueueWrite: createSerialWriteQueue() });
@@ -410,8 +411,8 @@ test('Chrome for Testing saves and retries a lead through the direct local CRM',
   await evaluate(cdp, page.sessionId, 'document.getElementById("check-connection").click()');
   const connectionStatus = await waitFor(async () => {
     const text = await evaluate(cdp, page.sessionId, 'document.getElementById("status")?.textContent || ""');
-    return text.includes('Local CRM is reachable.') ? text : '';
-  }, 5000, 'the direct CRM health-check status');
+    return text.includes('Google Sheets connection works.') ? text : '';
+  }, 5000, `the direct CRM health-check status; popup ${await evaluate(cdp, page.sessionId, 'JSON.stringify({status:document.getElementById("status")?.textContent,endpoint:document.getElementById("endpoint")?.value,tokenLength:document.getElementById("token")?.value.length,checkDisabled:document.getElementById("check-connection")?.disabled})')}; requests ${JSON.stringify(observedRequests)}; network ${JSON.stringify(cdp.events.filter(event => event.method?.startsWith('Network.')).slice(-8).map(({method,params})=>({method,url:params?.request?.url,error:params?.errorText,status:params?.response?.status})))}`);
   assert.equal(connectionStatus, `Google Sheets connection works. Verified the Leads header (${SCHEMAS.Leads.length} columns).`);
   if (SCREENSHOT_PATH) {
     await evaluate(cdp, page.sessionId, 'document.querySelectorAll("details")[1].open = true');
