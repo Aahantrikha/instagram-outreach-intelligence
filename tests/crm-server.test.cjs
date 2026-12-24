@@ -24,10 +24,11 @@ test('local CRM validates strong tokens and fixed extension origins', () => {
 });
 
 test('loopback endpoints enforce auth and origin while exposing safe health', async t => {
-  let saved; let enriched;
+  let saved; let enriched; let recorded;
   const app = await runningServer({
     saveLead: async input => { saved = input; return { ok: true, action: 'created' }; },
     enrichProfile: async input => { enriched = input; return { status: 'updated', username: input.username }; },
+    recordOutreach: async input => { recorded = input; return { ok: true, action: 'created', leadId: 'lead-1', outreachId: 'manual-fixture' }; },
     checkConnection: async () => ({ ok: true, tab: 'Leads', headersVerified: 41 }),
   });
   t.after(app.close);
@@ -82,6 +83,15 @@ test('loopback endpoints enforce auth and origin while exposing safe health', as
   const enrichResponse = await fetch(`${app.base}/api/enrich`, { method: 'POST', headers: { 'X-Outreach-Token': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'public.name', requestId: 'request_20261223_000001' }) });
   assert.equal(enrichResponse.status, 200);
   assert.deepEqual(enriched, { username: 'public.name', requestId: 'request_20261223_000001' });
+  const outreachDenied = await fetch(`${app.base}/api/outreach`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(outreachDenied.status, 401);
+  const outreachResponse = await fetch(`${app.base}/api/outreach`, {
+    method: 'POST', headers: { Origin: `chrome-extension://${extensionId}`, 'X-Outreach-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'public.name', eventType: 'sent_manual', sentText: 'synthetic manual text' }),
+  });
+  assert.equal(outreachResponse.status, 200);
+  assert.deepEqual(recorded, { username: 'public.name', eventType: 'sent_manual', sentText: 'synthetic manual text' });
+  assert.deepEqual(await outreachResponse.json(), { ok: true, action: 'created', leadId: 'lead-1', outreachId: 'manual-fixture' });
 });
 
 test('local service serializes writes, bounds requests, and redacts provider errors', async t => {

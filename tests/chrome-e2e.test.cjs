@@ -25,6 +25,8 @@ function memorySheets() {
       return ranges.map(range => {
         const title = /^'(.+)'!/.exec(range)[1].replace(/''/g, "'");
         const rows = structuredClone(tabs[title] || []);
+        const rowRange = /!A(\d+):[A-Z]+(\d+)$/.exec(range);
+        if (rowRange) return rows.slice(Number(rowRange[1]) - 1, Number(rowRange[2]));
         return range.endsWith('!A:A') ? rows.map(row => row.slice(0, 1)) : rows;
       });
     },
@@ -337,6 +339,7 @@ test('Chrome for Testing saves and retries a lead through the direct local CRM',
       await delay(250);
       return actualCrm.saveLead(input);
     },
+    recordOutreach: input => actualCrm.recordOutreach(input),
     readTabs: () => actualCrm.readTabs(),
   };
   crmServer = createCrmServer({ crm, token: API_TOKEN, extensionId, enqueueWrite: createSerialWriteQueue() });
@@ -484,4 +487,37 @@ test('Chrome for Testing saves and retries a lead through the direct local CRM',
   assert.equal(draft.event_type, 'draft_created');
   assert.equal(draft.draft_text, 'Hello from a saved draft; this must not be sent.');
   assert.equal(draft.sent_text, '', 'Chrome E2E saved a draft and sent no messages');
+
+  const outreachSetup = `(() => {
+    const set = (id, value) => {
+      const element = document.getElementById(id);
+      element.value = value;
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    set('outreach-username', 'e2e.lead');
+    set('outreach-event-type', 'sent_manual');
+    set('outreach-channel', 'instagram');
+    set('outreach-sent-text', 'Synthetic text manually sent outside the CRM.');
+    set('outreach-notes', 'Synthetic outcome: waiting for reply.');
+    document.getElementById('outreach-use-initial-draft').checked = true;
+    document.getElementById('outreach-use-initial-draft').dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('record-outreach').click();
+    return document.getElementById('record-outreach').disabled;
+  })()`;
+  assert.equal(await evaluate(cdp, page.sessionId, outreachSetup), true, 'outreach logging disables repeat submission while pending');
+  const outreachStatus = await waitFor(async () => {
+    const text = await evaluate(cdp, page.sessionId, 'document.getElementById("outreach-status")?.textContent || ""');
+    return text.includes('Outreach recorded in the spreadsheet.') ? text : '';
+  }, 10000, 'manual outreach log completion');
+  assert.equal(outreachStatus, 'Outreach recorded in the spreadsheet. Nothing was sent by the CRM.');
+  assert.equal(sheets.tabs.OutreachHistory.length, 2, 'the saved draft row is updated, not duplicated');
+  const sentDraft = Object.fromEntries(SCHEMAS.OutreachHistory.map((header, index) => [header, sheets.tabs.OutreachHistory[1][index]]));
+  assert.equal(sentDraft.event_type, 'sent_manual');
+  assert.equal(sentDraft.draft_text, 'Hello from a saved draft; this must not be sent.');
+  assert.equal(sentDraft.sent_text, 'Synthetic text manually sent outside the CRM.');
+  const contactedLead = Object.fromEntries(SCHEMAS.Leads.map((header, index) => [header, sheets.tabs.Leads[1][index]]));
+  assert.equal(contactedLead.status, 'contacted');
+  assert.ok(contactedLead.last_contacted_at);
+  assert.deepEqual(observedRequests.filter(request => request.method === 'POST').map(request => request.path), ['/api/leads', '/api/leads', '/api/outreach']);
 });

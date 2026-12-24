@@ -29,6 +29,7 @@ Use this checklist for a staged local CRM setup. The repository has not been con
 - [ ] Pin **Outreach Lead Logger** to the toolbar.
 - [ ] Start the local service with `node backend/start-crm.cjs`, then set the printed API token in the extension settings. Press **Check local CRM connection** before the first lead; on Chrome 142+, allow the extension loopback permission if prompted. Confirm the authenticated read-only check verifies the Google Sheet's Leads header. Keep the terminal open while using the CRM.
 - [ ] Test a new lead, duplicate refresh, confirmed username rename, manual profile values, metric history, notes/cohort, initial draft, retry after failure, and no automatic send.
+- [ ] In the disposable Sheet, use **Record outreach you completed** to log a synthetic sent message and call note. Verify `OutreachHistory` and `last_contacted_at`; verify that marking a saved initial draft as sent updates the same row. Confirm no message is sent by the CRM.
 - [ ] Run `node --test tests/*.test.cjs`. Set `CHROME_FOR_TESTING_PATH` to an approved Chrome for Testing executable to include the isolated popup-to-loopback E2E case.
 - [ ] Follow [browser-e2e.md](browser-e2e.md) and verify toolbar activation in the target Chrome installation.
 

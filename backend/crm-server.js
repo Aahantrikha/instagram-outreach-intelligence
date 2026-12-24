@@ -43,9 +43,9 @@ function createCrmServer({ crm, token, extensionId = '', requestLogger = () => {
       }
       return;
     }
-    if (!['/api/leads', '/api/enrich'].includes(url.pathname)) { res.writeHead(404).end('Not found'); return; }
+    if (!['/api/leads', '/api/enrich', '/api/outreach'].includes(url.pathname)) { res.writeHead(404).end('Not found'); return; }
     if (!timingSafeToken(token, req.headers['x-outreach-token'])) { res.writeHead(401).end('Unauthorized'); return; }
-    if (['/api/leads', '/api/enrich'].includes(url.pathname) && req.method === 'POST') {
+    if (req.method === 'POST') {
       let size = 0; const chunks = [];
       try {
         for await (const chunk of req) {
@@ -54,13 +54,15 @@ function createCrmServer({ crm, token, extensionId = '', requestLogger = () => {
           chunks.push(chunk);
         }
         const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        const result = await enqueueWrite(() => url.pathname === '/api/leads'
-          ? crm.saveLead(input)
-          : (typeof crm.enrichProfile === 'function' ? crm.enrichProfile(input) : Promise.reject(new Error('Profile enrichment is not configured'))));
-        try { requestLogger({ action: 'lead_saved', result: result.action }); } catch {}
+        const result = await enqueueWrite(() => {
+          if (url.pathname === '/api/leads') return crm.saveLead(input);
+          if (url.pathname === '/api/enrich') return typeof crm.enrichProfile === 'function' ? crm.enrichProfile(input) : Promise.reject(new Error('Profile enrichment is not configured'));
+          return typeof crm.recordOutreach === 'function' ? crm.recordOutreach(input) : Promise.reject(new Error('Outreach recording is not configured'));
+        });
+        try { requestLogger({ action: url.pathname === '/api/outreach' ? 'outreach_recorded' : 'lead_saved', result: result.action }); } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(result));
       } catch (error) {
-        const message = typeof error?.message === 'string' && /^(Invalid|Username|Previous username|Enter|Previous|Confirm|Identity conflict|Field|Follower|Following|Post|Display|Notes|Cohort|Initial|Biography|Instagram account|Account type|Verified|capturedAt|profileCapturedAt)/.test(error.message)
+        const message = typeof error?.message === 'string' && /^(Invalid|Username|Previous username|Enter|Previous|Confirm|Identity conflict|Lead not found|No saved initial draft|Saved initial draft|Only a manual send|Field|Follower|Following|Post|Display|Notes|Outreach|Sent|Channel|Outcome|Event|Cohort|Initial|Biography|Instagram account|Account type|Verified|capturedAt|profileCapturedAt)/.test(error.message)
           ? error.message : 'CRM could not save this lead; verify the local service and spreadsheet, then retry.';
         res.writeHead(message === error?.message ? 400 : 503, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: false, message }));
       }

@@ -55,6 +55,8 @@ Columns: `outreach_id` (stable unique opaque string), `lead_id`, `username`, `oc
 
 The Chrome popup's optional initial draft is logged with `event_type=draft_created` and stable `outreach_id=<lead_id>|initial_draft`. Repeated lead intake updates that same row. On retry, preserve the existing draft text and all review/send fields (`sent_text`, approval fields, outcome, notes, timestamps); never send the draft. Blank draft input creates no OutreachHistory row.
 
+The direct CRM's **Record outreach you completed** form accepts only human-entered `sent_manual`, `call_note`, or `other` events. It writes through authenticated `POST /api/outreach`; this route never sends a message. New events use a content-derived stable ID and deduplicate an exact retry. A sent event updates the lead's `last_contacted_at` and moves only a `new` lead to `contacted`. If the operator confirms they manually sent the saved initial draft, the service updates its stable draft row to `sent_manual`, retaining `draft_text` and recording the actual `sent_text`; this supports draft-to-send reporting. The local fake-backed route and Sheets tests do not prove live Sheets behavior.
+
 ## MessageEvents
 
 Append-only provider event ledger. `provider_event_id` is the dedupe key; retries with the same ID must not create another row. Only supported events from an authorized official Meta integration are accepted. Preserve event timestamps, not receipt time alone.

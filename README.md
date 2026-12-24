@@ -4,7 +4,7 @@ Single-user, local-first lead CRM built around Google Sheets, with a Chrome exte
 
 ## Current status
 
-The local Node CRM supports lead intake, Google Sheets persistence, signed Meta message/read-receipt events, human-review draft suggestions, and official Business Discovery enrichment. n8n is optional and its workflow exports are retained for teams that want them. Mock tests cover OAuth, workbook setup, lead upsert, metric and enrichment history, verified rename history, Meta event persistence, triage, exact reply linkage, and unsent draft suppression. Real Google authorization, Sheet creation/writes, Meta delivery, and the target 8 GB Mac Neo resource check remain unverified.
+The local Node CRM supports lead intake, Google Sheets persistence, user-recorded manual outreach, signed Meta message/read-receipt events, human-review draft suggestions, and official Business Discovery enrichment. Its outreach form records messages a person already sent; the CRM never sends them. n8n is optional and its workflow exports are retained for teams that want them. Mock tests cover OAuth, workbook setup, lead upsert, metric and enrichment history, verified rename history, manual outreach logging/retry, Meta event persistence, triage, exact reply linkage, and unsent draft suppression. Real Google authorization, Sheet creation/writes, Meta delivery, and the target 8 GB Mac Neo resource check remain unverified.
 
 ## Project contents
 

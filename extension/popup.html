@@ -14,6 +14,17 @@
 <label>Notes<textarea id="notes" rows="3" maxlength="2000"></textarea></label>
 <label>Cohort <small>(optional, up to 80 characters)</small><input id="cohort" autocomplete="off" maxlength="80" placeholder="e.g. Q4 campaign"></label>
 <label>Initial outreach draft <small>(saved as a draft only; never sent)</small><textarea id="initial-draft" rows="4" maxlength="4000" placeholder="Write a draft for later review"></textarea></label>
+<details><summary>Record outreach you completed</summary>
+<small>This logs a human action to the spreadsheet. It does not open Instagram or send anything.</small>
+<label>Lead username<input id="outreach-username" autocomplete="off" maxlength="30" placeholder="username"></label>
+<label>Action<select id="outreach-event-type"><option value="sent_manual">Message sent manually</option><option value="call_note">Call note</option><option value="other">Other outreach</option></select></label>
+<label>Channel<select id="outreach-channel"><option value="instagram">Instagram</option><option value="email">Email</option><option value="phone">Phone</option><option value="other">Other</option></select></label>
+<label>Message sent <small>(required for manual send)</small><textarea id="outreach-sent-text" rows="3" maxlength="4000" placeholder="Paste the exact message you sent"></textarea></label>
+<label class="check-label"><input id="outreach-use-initial-draft" type="checkbox"> I manually sent the saved initial draft for this lead</label>
+<label>Outcome or note <small>(required for call note and other)</small><textarea id="outreach-notes" rows="2" maxlength="2000" placeholder="Optional result or follow-up note"></textarea></label>
+<label>Outcome <small>(optional)</small><input id="outreach-outcome" maxlength="120" placeholder="e.g. awaiting reply"></label>
+<button id="record-outreach" class="secondary" type="button">Record outreach</button><p id="outreach-status" role="status"></p>
+</details>
 <label>Follower count <small>(optional, manually verified; up to 15 digits)</small><input id="followers" inputmode="numeric" placeholder="Unknown"></label>
 <label>Following count <small>(optional, manually verified; up to 15 digits)</small><input id="following" inputmode="numeric" placeholder="Unknown"></label>
 <details><summary>Manual profile details <small>(optional)</small></summary>

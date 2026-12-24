@@ -69,4 +69,27 @@ test('extension-style local HTTP request persists complete lead intake to CRM sp
   assert.equal(draft.event_type, 'draft_created');
   assert.equal(draft.draft_text, "'+draft only");
   assert.equal(draft.sent_text, '');
+
+  const outreachResponse = await fetch(`http://127.0.0.1:${server.address().port}/api/outreach`, {
+    method: 'POST',
+    headers: { Origin: `chrome-extension://${extensionId}`, 'X-Outreach-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: 'example.creator', eventType: 'sent_manual', channel: 'instagram',
+      sentText: 'Synthetic message manually sent outside the CRM.', notes: 'Awaiting reply.',
+      occurredAt: '2026-12-15T12:30:00Z',
+    }),
+  });
+  assert.equal(outreachResponse.status, 200);
+  const outreachResult = await outreachResponse.json();
+  assert.equal(outreachResult.ok, true);
+  assert.equal(outreachResult.action, 'created');
+  assert.equal(outreachResult.leadId, 'synthetic-lead-1');
+  assert.match(outreachResult.outreachId, /^manual-[a-f0-9]{32}$/);
+  const sent = Object.fromEntries(SCHEMAS.OutreachHistory.map((key, index) => [key, sheets.tabs.OutreachHistory[2][index]]));
+  assert.equal(sent.event_type, 'sent_manual');
+  assert.equal(sent.sent_text, 'Synthetic message manually sent outside the CRM.');
+  assert.equal(sent.source, 'manual');
+  const updatedLead = Object.fromEntries(SCHEMAS.Leads.map((key, index) => [key, sheets.tabs.Leads[1][index]]));
+  assert.equal(updatedLead.status, 'contacted');
+  assert.equal(updatedLead.last_contacted_at, '2026-12-15T12:30:00.000Z');
 });

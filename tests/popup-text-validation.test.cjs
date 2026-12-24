@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const { validateLeadText } = require('../extension/lead-text.js');
 
 function createPopup(activeTabUrl = 'https://www.instagram.com/fixture.lead/') {
-  const ids = ['status','use-current','username','previous-username','username-change-confirmed','name','notes','cohort','initial-draft','followers','following','bio','bio-empty-confirmed','post-count','instagram-account-id','account-type','is-verified','save','enrich','check-connection','caller-account-id','endpoint','token'];
+  const ids = ['status','use-current','username','previous-username','username-change-confirmed','name','notes','cohort','initial-draft','followers','following','bio','bio-empty-confirmed','post-count','instagram-account-id','account-type','is-verified','save','enrich','check-connection','caller-account-id','endpoint','token','outreach-username','outreach-event-type','outreach-channel','outreach-sent-text','outreach-use-initial-draft','outreach-notes','outreach-outcome','record-outreach','outreach-status'];
   const elements = Object.fromEntries(ids.map(id => [id, {
     value: id === 'username' ? 'fixture.lead' : id === 'token' ? 'fixture-token' : '',
     checked: false,
@@ -116,6 +116,40 @@ test('Use current profile rejects non-Instagram URLs without overwriting the use
   assert.equal(elements.username.value, 'keep.this');
   assert.equal(elements.status.textContent, 'Open an Instagram profile first.');
   assert.equal(calls.length, 0, 'invalid profile URLs must not submit a lead');
+});
+
+test('manual outreach uses the authenticated local record route and preserves an ambiguous retry', async () => {
+  const { elements, calls, context } = createPopup();
+  elements.endpoint.value = 'http://127.0.0.1:8789/api/leads';
+  elements['outreach-username'].value = '@fixture.lead';
+  elements['outreach-event-type'].value = 'sent_manual';
+  elements['outreach-channel'].value = 'instagram';
+  elements['outreach-sent-text'].value = 'Exact synthetic message sent by the user';
+  elements['outreach-use-initial-draft'].checked = true;
+  let attempts = 0;
+  context.fetch = async (endpoint, options) => {
+    calls.push({ endpoint, options });
+    attempts += 1;
+    if (attempts === 1) return { ok: false, json: async () => ({ message: 'synthetic timeout' }) };
+    return { ok: true, json: async () => ({ action: 'duplicate' }) };
+  };
+
+  await elements['record-outreach'].listeners.click();
+  const firstBody = calls[0].options.body;
+  assert.match(calls[0].endpoint, /\/api\/outreach$/);
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers['X-Outreach-Token'], 'fixture-token');
+  assert.equal(JSON.parse(firstBody).sentText, 'Exact synthetic message sent by the user');
+  assert.equal(JSON.parse(firstBody).useInitialDraft, true);
+  assert.match(elements['outreach-status'].textContent, /entries are still here; retry is safe/);
+  assert.equal(elements['outreach-sent-text'].value, 'Exact synthetic message sent by the user');
+
+  await elements['record-outreach'].listeners.click();
+  assert.equal(calls[1].options.body, firstBody, 'retry must preserve the timestamp and idempotent request content');
+  assert.equal(elements['outreach-sent-text'].value, '');
+  assert.equal(elements['outreach-use-initial-draft'].checked, false);
+  assert.match(elements['outreach-status'].textContent, /already recorded/);
+  assert.equal(calls.length, 2, 'the CRM only logs the event and does not send a message');
 });
 
 test('popup explains how to recover when Chrome denies access to the local CRM', async () => {

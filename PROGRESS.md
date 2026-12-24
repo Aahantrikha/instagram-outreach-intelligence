@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, direct manual outreach tracking
+
+Closed a workflow gap in the direct CRM: the popup can now record a message a person already sent, a call note, or another outreach action. Authenticated local writes are idempotent for exact retries, update `last_contacted_at`, and never send messages. A saved initial draft can be marked sent in place, preserving the draft and supporting draft-to-send reporting. Fake Sheets/API/popup focused coverage passes; full suite is 126 passed, 0 failed, 1 skipped (Chrome for Testing not configured). The browser fixture was extended but remains unverified until run with Chrome for Testing. Live Google, Meta, and actual Mac Neo checks remain open.
+
 ## Latest continuation — 2026-12-24, local acceptance check
 
 Added an authenticated fake-HTTP integration proving the CRM read-only Sheet preflight uses the Google Sheets client, requests the exact Leads header range with a synthetic bearer token, and sends no write body. Current full suite: 123 tests, 122 passed, 0 failed, 1 skipped because Chrome for Testing is not configured. Focused Sheets/CRM tests pass 18/18; macOS shell safety passes 6/6; `git diff --check` is clean. No credentials, real prospect data, external messages, or external APIs were used. Live Meta/Google and actual 8 GB Mac Neo + Chrome acceptance remain unverified.

@@ -7,6 +7,7 @@ let connectionCheckInFlight = false;
 let pendingMetricObservation = null;
 let pendingProfileObservation = null;
 let pendingEnrichmentRequest = null;
+let pendingManualOutreach = null;
 async function loopbackAccessDenied() {
   try {
     return (await navigator.permissions.query({ name: 'loopback-network' })).state === 'denied';
@@ -27,6 +28,68 @@ chrome.storage.session.get(['token'], ({token}) => { if(token) byId('token').val
 byId('endpoint').addEventListener('change', () => chrome.storage.local.set({endpoint: byId('endpoint').value.trim()}));
 byId('caller-account-id').addEventListener('change', () => chrome.storage.local.set({callerInstagramAccountId: byId('caller-account-id').value.trim()}));
 byId('token').addEventListener('change', () => chrome.storage.session.set({token: byId('token').value}));
+for (const id of ['outreach-username', 'outreach-event-type', 'outreach-channel', 'outreach-sent-text', 'outreach-use-initial-draft', 'outreach-notes', 'outreach-outcome']) {
+  byId(id).addEventListener('input', () => { pendingManualOutreach = null; });
+  byId(id).addEventListener('change', () => { pendingManualOutreach = null; });
+}
+byId('record-outreach').addEventListener('click', async () => {
+  if (saveInFlight || connectionCheckInFlight) return;
+  const username = byId('outreach-username').value.trim().replace(/^@+/, '').toLowerCase();
+  const eventType = byId('outreach-event-type').value;
+  const channel = byId('outreach-channel').value;
+  const sentText = byId('outreach-sent-text').value.trim();
+  const useInitialDraft = byId('outreach-use-initial-draft').checked;
+  const notes = byId('outreach-notes').value.trim();
+  const outcome = byId('outreach-outcome').value.trim();
+  const outreachStatus = byId('outreach-status');
+  if (!/^[a-z0-9._]{1,30}$/.test(username)) { outreachStatus.textContent = 'Enter a valid Instagram username.'; return; }
+  if (!['sent_manual', 'call_note', 'other'].includes(eventType)) { outreachStatus.textContent = 'Choose a supported outreach action.'; return; }
+  if (!['instagram', 'email', 'phone', 'other'].includes(channel)) { outreachStatus.textContent = 'Choose a supported outreach channel.'; return; }
+  if (eventType === 'sent_manual' && !sentText) { outreachStatus.textContent = 'Enter the exact message you sent.'; return; }
+  if (useInitialDraft && eventType !== 'sent_manual') { outreachStatus.textContent = 'Only a manual send can update a saved draft.'; return; }
+  if (eventType !== 'sent_manual' && !notes) { outreachStatus.textContent = 'Add a note for this outreach action.'; return; }
+  if (sentText.length > 4000 || notes.length > 2000 || outcome.length > 120) { outreachStatus.textContent = 'Outreach text exceeds the allowed length.'; return; }
+  const endpoint = byId('endpoint').value.trim() || 'http://127.0.0.1:8789/api/leads';
+  if (!OutreachN8nEndpoint.isAllowedCrmEndpoint(endpoint) || new URL(endpoint).port !== '8789' || !endpoint.endsWith('/api/leads')) {
+    outreachStatus.textContent = 'Manual outreach logging requires the direct local CRM.'; return;
+  }
+  const token = byId('token').value;
+  if (!token) { outreachStatus.textContent = 'Set the local API token in Local CRM connection.'; return; }
+  if (!pendingManualOutreach) {
+    pendingManualOutreach = { username, eventType, channel, sentText, useInitialDraft, notes, outcome, occurredAt: new Date().toISOString() };
+  }
+  const button = byId('record-outreach');
+  saveInFlight = true;
+  button.disabled = true;
+  byId('save').disabled = true;
+  byId('enrich').disabled = true;
+  outreachStatus.textContent = 'Recording outreach…';
+  try {
+    const response = await fetch(endpoint.replace(/\/api\/leads$/, '/api/outreach'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Outreach-Token': token },
+      body: JSON.stringify(pendingManualOutreach),
+    });
+    let result = {};
+    try { result = await response.json(); } catch {}
+    if (!response.ok) throw new Error(result?.message || `Local CRM returned HTTP ${response.status}`);
+    outreachStatus.textContent = result.action === 'duplicate' ? 'This outreach was already recorded.' : 'Outreach recorded in the spreadsheet. Nothing was sent by the CRM.';
+    for (const id of ['outreach-username', 'outreach-sent-text', 'outreach-notes', 'outreach-outcome']) byId(id).value = '';
+    byId('outreach-use-initial-draft').checked = false;
+    byId('outreach-event-type').value = 'sent_manual';
+    byId('outreach-channel').value = 'instagram';
+    pendingManualOutreach = null;
+  } catch (error) {
+    const blocked = await loopbackAccessDenied();
+    outreachStatus.textContent = blocked
+      ? 'Chrome denied local CRM access. Allow Loopback network access, then retry.'
+      : `Could not record outreach: ${error.message}. Your entries are still here; retry is safe.`;
+  } finally {
+    saveInFlight = false;
+    button.disabled = false;
+    byId('save').disabled = false;
+    byId('enrich').disabled = false;
+  }
+});
 byId('check-connection').addEventListener('click', async () => {
   if (saveInFlight || connectionCheckInFlight) return;
   const endpoint = byId('endpoint').value.trim() || 'http://127.0.0.1:8789/api/leads';

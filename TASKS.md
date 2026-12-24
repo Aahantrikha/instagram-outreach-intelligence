@@ -4,12 +4,13 @@
 
 - [x] Implement and test a no-n8n lead-capture service using built-in Node modules, direct Google Sheets API calls, desktop OAuth, protected local token files, and a workbook creator for the checked-in CSV schemas.
 - [x] Route the extension's default endpoint to the local CRM while preserving its existing n8n URL option. Add auth/origin/body bounds and synthetic end-to-end persistence coverage.
+- [x] Add human-only outreach logging to the direct popup and authenticated local service: record sent text/call notes, retry idempotently, update the lead contact timestamp, and convert a saved initial draft into a sent record without sending anything. Synthetic API/UI/Sheets tests pass.
 - [ ] Configure the user's Google OAuth Desktop client locally, authorize their account, create the requested new CRM Sheet, then run live write/readback and Apps Script formula checks. Google connector is disabled by admin; browser control was unavailable in this session.
 - [x] Port signed Meta message/read-receipt ingestion, deterministic triage, exact identity/reply linkage, review-only draft persistence, suppression, and retry-safe Sheets writes into the local service; no n8n required for this event path.
 - [x] Port context-aware draft personalization using verified profile, prior contact context, confirmed timing, and allowlisted configuration; representative output is checked against the n8n source.
 - [x] Port official Business Discovery profile enrichment into the local CRM, including field provenance, metric history, and idempotent request history; keep the n8n workflow optional.
 - [ ] Add `META_APP_SECRET` and `META_VERIFY_TOKEN` to the protected local environment only after Google Sheets is configured; configure and security-test a public HTTPS proxy before enabling Meta callback delivery.
-- [x] Earlier Chrome for Testing E2E passed 120/120 before the read-only `/api/status` addition. Current popup and local HTTP integration verify the status route with fake Sheets; updated browser E2E rerun remains pending because no CFT binary was present during the latest safe check. Physical toolbar activation remains unverified.
+- [x] Earlier Chrome for Testing E2E passed 120/120 before the read-only `/api/status` addition. Current popup and local HTTP integration verify the status route with fake Sheets. The browser fixture now includes saved-draft-to-sent UI assertions; current CFT rerun remains pending because no binary is present. Physical toolbar activation remains unverified.
 - [ ] Measure actual runtime/resource use on the target Mac Neo with 8 GB RAM. Node 24.24.0 offline mock runs measured 143.7 MB peak RSS for 250 leads and 271.3 MB for 1,000 leads/4,000 history rows under a 128 MiB V8 old-space cap on a 32 GiB MacBook Pro; neither includes combined Chrome, live Sheets latency, or the target device.
 
 ## Verified

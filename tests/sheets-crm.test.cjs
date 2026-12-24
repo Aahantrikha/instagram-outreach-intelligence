@@ -11,7 +11,9 @@ function fakeSheets(seed = {}) {
     async batchGetValues(ranges) {
       return ranges.map(range => {
         const match = /^'([^']+)'!/.exec(range);
-        return structuredClone(tabs[match[1]] || []);
+        const rows = tabs[match[1]] || [];
+        const rowRange = /!A(\d+):[A-Z]+(\d+)$/.exec(range);
+        return structuredClone(rowRange ? rows.slice(Number(rowRange[1]) - 1, Number(rowRange[2])) : rows);
       });
     },
     async batchWriteValues(writes) {
@@ -123,4 +125,65 @@ test('CRM connection check reads and verifies the exact Leads header without wri
   fake.tabs.Leads[0][1] = 'wrong_header';
   await assert.rejects(crm.checkConnection(), /expected Leads header/);
   assert.equal(fake.writeCalls, 0);
+});
+
+test('manual outreach logging records a sent action and retries to one stable spreadsheet event', async () => {
+  const fake = fakeSheets();
+  const crm = createSheetsCRM(fake.sheets, { now: () => '2026-12-15T12:00:00.000Z', id: () => 'lead-outreach' });
+  await crm.saveLead({ username: 'creator.example' });
+  const input = {
+    username: '@CREATOR.EXAMPLE', eventType: 'sent_manual', channel: 'instagram',
+    sentText: 'Hello, I sent this manually.', notes: 'Asked about a collaboration.',
+    outcome: 'awaiting reply', occurredAt: '2026-12-15T11:45:00Z',
+  };
+  const first = await crm.recordOutreach(input);
+  const retry = await crm.recordOutreach(input);
+  assert.deepEqual(first, { ok: true, action: 'created', leadId: 'lead-outreach', outreachId: first.outreachId });
+  assert.match(first.outreachId, /^manual-[a-f0-9]{32}$/);
+  assert.deepEqual(retry, { ...first, action: 'duplicate' });
+  assert.equal(fake.tabs.OutreachHistory.length, 2, 'retry must not append a second send');
+  assert.equal(fake.writeCalls, 2, 'one write creates the lead and one writes the outreach event');
+  const event = record('OutreachHistory', fake.tabs.OutreachHistory[1]);
+  assert.equal(event.event_type, 'sent_manual');
+  assert.equal(event.sent_text, 'Hello, I sent this manually.');
+  assert.equal(event.source, 'manual');
+  assert.equal(event.outcome, 'awaiting reply');
+  const lead = record('Leads', fake.tabs.Leads[1]);
+  assert.equal(lead.status, 'contacted');
+  assert.equal(lead.last_contacted_at, '2026-12-15T11:45:00.000Z');
+});
+
+test('manual outreach rejects unsupported, incomplete, and unknown-lead events before writes', async () => {
+  const fake = fakeSheets();
+  const crm = createSheetsCRM(fake.sheets);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram', sentText: 'Hello' }), /Lead not found/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'sent_manual', channel: 'instagram' }), /Sent text is required/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'automated_send', channel: 'instagram', sentText: 'Hello' }), /Invalid outreach event type/);
+  await assert.rejects(crm.recordOutreach({ username: 'missing.lead', eventType: 'call_note', channel: 'telegram', notes: 'Call' }), /Invalid outreach channel/);
+  assert.equal(fake.writeCalls, 0);
+});
+
+test('manually sent initial draft updates its stable row and preserves draft-to-send tracking', async () => {
+  const fake = fakeSheets();
+  const crm = createSheetsCRM(fake.sheets, { now: () => '2026-12-15T12:00:00.000Z', id: () => 'lead-draft' });
+  await crm.saveLead({ username: 'draft.creator', initialDraft: 'Original reviewed draft' });
+  const result = await crm.recordOutreach({
+    username: 'draft.creator', eventType: 'sent_manual', channel: 'instagram',
+    sentText: 'Edited text that the user actually sent', useInitialDraft: true,
+    notes: 'Sent manually after editing.', occurredAt: '2026-12-15T11:55:00Z',
+  });
+  assert.equal(result.action, 'created');
+  assert.equal(result.outreachId, 'lead-draft|initial_draft');
+  assert.equal(fake.tabs.OutreachHistory.length, 2, 'the original draft row is updated instead of adding a disconnected send');
+  const row = record('OutreachHistory', fake.tabs.OutreachHistory[1]);
+  assert.equal(row.event_type, 'sent_manual');
+  assert.equal(row.draft_text, 'Original reviewed draft');
+  assert.equal(row.sent_text, 'Edited text that the user actually sent');
+  assert.equal(row.outcome, 'sent');
+  assert.deepEqual(await crm.recordOutreach({
+    username: 'draft.creator', eventType: 'sent_manual', channel: 'instagram',
+    sentText: 'Edited text that the user actually sent', useInitialDraft: true,
+    notes: 'Sent manually after editing.', occurredAt: '2026-12-15T11:55:00Z',
+  }), { ...result, action: 'duplicate' });
+  assert.equal(fake.tabs.OutreachHistory.length, 2);
 });

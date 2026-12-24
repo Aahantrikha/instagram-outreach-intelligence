@@ -1,5 +1,12 @@
 # Test report
 
+## Latest continuation — 2026-12-24, direct manual outreach logging
+
+- PASS — Added authenticated `POST /api/outreach` and popup recording for human-sent messages, call notes, and other outreach actions. New sends use content-derived IDs for exact retry deduplication, update `last_contacted_at`, and move only `new` leads to `contacted`; no API sends a message.
+- PASS — Marking a saved initial draft as manually sent updates the existing stable `lead_id|initial_draft` row, preserves the original draft, records the actual sent text, and updates lead contact state. Synthetic tests cover row-range lookup, retry after ambiguous response, duplicate prevention, validation, and the UI's local-only endpoint.
+- PASS — Current full `node --test tests/*.test.cjs`: 127 tests, 126 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. `sh tests/ops-safety.sh`: 6 assertions; backend/popup/browser test syntax checks and `git diff --check` pass.
+- NOT VERIFIED — The extended Chrome browser fixture now includes saved-draft-to-sent UI coverage but was not run because Chrome for Testing is unavailable. No Google OAuth/live Sheet, live Meta, or actual 8 GB Mac Neo + Chrome test was performed.
+
 ## Latest continuation — 2026-12-24, read-only Sheets connection check
 
 - PASS — Current `node --test tests/*.test.cjs`: 123 tests, 122 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. No browser software was installed. The focused Google Sheets and Sheets CRM tests passed 18/18.

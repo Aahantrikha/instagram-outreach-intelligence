@@ -4,7 +4,7 @@
 // every mutation is committed in one Sheets values:batchUpdate request.
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { escapeCell } = require('../extension/crm-store.js');
 
 const SCHEMAS = Object.freeze({
@@ -238,6 +238,73 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     return { ok: true, action: existing ? 'updated' : 'created', leadId };
   }
 
+  async function recordOutreach(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Outreach details are required');
+    const username = cleanText(input.username, 30, 'Username').replace(/^@+/, '').toLowerCase();
+    if (!/^[a-z0-9._]{1,30}$/.test(username)) throw new Error('Invalid Instagram username');
+    const eventType = cleanText(input.eventType, 20, 'Event type');
+    if (!['sent_manual', 'call_note', 'other'].includes(eventType)) throw new Error('Invalid outreach event type');
+    const channel = cleanText(input.channel, 30, 'Channel').toLowerCase();
+    if (!['instagram', 'email', 'phone', 'other'].includes(channel)) throw new Error('Invalid outreach channel');
+    const sentText = cleanText(input.sentText, 4000, 'Sent text');
+    const notes = cleanText(input.notes, 2000, 'Outreach notes');
+    if (eventType === 'sent_manual' && !sentText) throw new Error('Sent text is required when recording a manual send');
+    if (eventType !== 'sent_manual' && !notes) throw new Error('Outreach notes are required for call notes and other events');
+    const useInitialDraft = input.useInitialDraft === true;
+    if (useInitialDraft && eventType !== 'sent_manual') throw new Error('Only a manual send can be linked to the saved initial draft');
+    const outcome = cleanText(input.outcome, 120, 'Outcome');
+    const occurredAt = validTimestamp(input.occurredAt, 'occurredAt', now());
+    const tables = await readTabs();
+    const matches = tables.Leads.filter(row => String(row.username || '').replace(/^@+/, '').toLowerCase() === username);
+    if (matches.length > 1) throw new Error('Identity conflict: multiple lead rows match; review the Leads tab before retrying');
+    if (!matches.length || !matches[0].lead_id) throw new Error('Lead not found; save the lead before recording outreach');
+    const existingLead = matches[0];
+    const leadId = String(existingLead.lead_id);
+    const normalized = { leadId, username, eventType, channel, sentText, notes, outcome, occurredAt };
+    let outreachId = `manual-${createHash('sha256').update(JSON.stringify(normalized)).digest('hex').slice(0, 32)}`;
+    let outreachRow = 0;
+    let existingDraft = null;
+    if (useInitialDraft) {
+      outreachId = `${leadId}|initial_draft`;
+      const draftPointer = tables.OutreachHistory.find(row => row.outreach_id === outreachId);
+      if (!draftPointer) throw new Error('No saved initial draft exists for this lead');
+      outreachRow = draftPointer._sheetRow;
+      const values = await sheets.batchGetValues([`'OutreachHistory'!A${outreachRow}:${columnName(SCHEMAS.OutreachHistory.length)}${outreachRow}`]);
+      existingDraft = rowToObject(SCHEMAS.OutreachHistory, values[0]?.[0] || []);
+      if (String(existingDraft.lead_id) !== leadId) throw new Error('Identity conflict: saved draft belongs to another lead');
+      if (existingDraft.event_type === 'sent_manual') return { ok: true, action: 'duplicate', leadId, outreachId };
+      if (existingDraft.event_type !== 'draft_created') throw new Error('Saved initial draft is no longer available to mark as sent');
+    } else if (tables.OutreachHistory.some(row => row.outreach_id === outreachId)) {
+      return { ok: true, action: 'duplicate', leadId, outreachId };
+    }
+
+    const timestamp = now();
+    const record = existingDraft ? {
+      ...existingDraft, occurred_at: occurredAt, event_type: eventType, channel,
+      sent_text: sentText, outcome: outcome || 'sent', source: 'manual', notes,
+    } : {
+      outreach_id: outreachId, lead_id: leadId, username, occurred_at: occurredAt,
+      event_type: eventType, channel, draft_text: '', sent_text: eventType === 'sent_manual' ? sentText : '',
+      approval_at: '', approval_by: '', outcome: outcome || (eventType === 'sent_manual' ? 'sent' : eventType),
+      source: 'manual', notes, created_at: timestamp, contact_key: '', provider_message_id: '', account_id: '', platform_user_id: '',
+    };
+    if (!useInitialDraft) outreachRow = Math.max(1, ...tables.OutreachHistory.map(row => row._sheetRow || 1)) + 1;
+    const writes = [{ range: `'OutreachHistory'!A${outreachRow}:${columnName(SCHEMAS.OutreachHistory.length)}${outreachRow}`, values: [objectToRow(SCHEMAS.OutreachHistory, record)] }];
+    if (eventType === 'sent_manual') {
+      const leadHeaders = SCHEMAS.Leads;
+      const previousContactAt = Date.parse(String(existingLead.last_contacted_at || ''));
+      const occurredAtMs = Date.parse(occurredAt);
+      const mostRecentContactAt = Number.isFinite(previousContactAt) && previousContactAt > occurredAtMs
+        ? existingLead.last_contacted_at : occurredAt;
+      const lead = { ...existingLead, last_contacted_at: mostRecentContactAt, updated_at: timestamp };
+      if (!lead.status || lead.status === 'new') lead.status = 'contacted';
+      const leadRow = existingLead._sheetRow;
+      writes.push({ range: `'Leads'!A${leadRow}:${columnName(leadHeaders.length)}${leadRow}`, values: [objectToRow(leadHeaders, lead)] });
+    }
+    await sheets.batchWriteValues(writes);
+    return { ok: true, action: 'created', leadId, outreachId };
+  }
+
   async function enrichProfile(input) {
     const username = cleanText(input?.username, 30, 'Username').replace(/^@+/, '').toLowerCase();
     if (!/^[a-z0-9._]{1,30}$/.test(username)) throw new Error('Invalid Instagram username');
@@ -319,7 +386,7 @@ function createSheetsCRM(sheets, { now = () => new Date().toISOString(), id = ra
     return { status: 'updated', username, requestId, leadId: lead.lead_id, observedAt };
   }
 
-  return { saveLead, enrichProfile, readTabs, checkConnection };
+  return { saveLead, recordOutreach, enrichProfile, readTabs, checkConnection };
 }
 
 module.exports = { SCHEMAS, columnName, rowToObject, objectToRow, createSheetsCRM, validTimestamp };
