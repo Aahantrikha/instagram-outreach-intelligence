@@ -5,6 +5,7 @@
 - PASS — Reviewed coverage for prospect capture, available profile fields and follower-count provenance, manual outreach tracking, stable retry handling, and persistence to CRM spreadsheet tabs. These are local synthetic tests, not a real spreadsheet write.
 - FIX — First spreadsheet write now loads actual tab row capacities and IDs before values writes. This covers existing tabs resized below the former 1,000-row assumption. A new synthetic test reports a one-row Leads grid and verifies a one-row expansion occurs before the row-2 write.
 - PASS — Focused Google Sheets tests: 15 passed, 0 failed. Full Node v24.24.0 serial suite with `--max-old-space-size=128`: 132 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` was not configured. A prior separate CFT-enabled full browser run is listed below.
+- PASS WITH LIMIT — Offline HTTP benchmark: 250 synthetic leads plus 250 manual outreach events and 1,250 history rows in 708 ms; p95 1.96 ms and peak Node RSS 136,413,184 bytes. Host: Node v24.24.0, Darwin ARM64, 32 GB MacBook Pro. Sheets were in memory; the run made zero live Google or Meta calls and cannot establish 8 GB Mac Neo performance.
 - NOT VERIFIED — No live Meta API, Google OAuth, Google Sheet creation/write/readback, or actual 8 GB Mac Neo measurement was performed. No credentials, real data, or messages were used; no software was installed and nothing was deployed.
 
 ## Latest continuation — 2026-12-24, Google Desktop OAuth loopback and PKCE
