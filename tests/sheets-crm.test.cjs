@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { SCHEMAS, columnName, createSheetsCRM, validTimestamp } = require('../backend/sheets-crm.js');
+const { followUpPerformance } = require('../extension/reporting.js');
 
 function fakeSheets(seed = {}) {
   const tabs = Object.fromEntries(Object.entries(SCHEMAS).map(([name, headers]) => [name, [[...headers], ...(seed[name] || [])]]));
@@ -180,6 +181,9 @@ test('manually sent initial draft updates its stable row and preserves draft-to-
   assert.equal(row.draft_text, 'Original reviewed draft');
   assert.equal(row.sent_text, 'Edited text that the user actually sent');
   assert.equal(row.outcome, 'sent');
+  assert.deepEqual(followUpPerformance([row], '2026-12-14'), {
+    drafts_created: 1, drafts_sent: 1, pending_drafts: 0, draft_to_manual_send_rate: 1,
+  });
   assert.deepEqual(await crm.recordOutreach({
     username: 'draft.creator', eventType: 'sent_manual', channel: 'instagram',
     sentText: 'Edited text that the user actually sent', useInitialDraft: true,

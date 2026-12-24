@@ -2,7 +2,7 @@
 
 ## Latest continuation — 2026-12-24, direct manual outreach tracking
 
-Closed a workflow gap in the direct CRM: the popup can now record a message a person already sent, a call note, or another outreach action. Authenticated local writes are idempotent for exact retries, update `last_contacted_at`, and never send messages. A saved initial draft can be marked sent in place, preserving the draft and supporting draft-to-send reporting. Fake Sheets/API/popup focused coverage passes; full suite is 126 passed, 0 failed, 1 skipped (Chrome for Testing not configured). The browser fixture was extended but remains unverified until run with Chrome for Testing. Live Google, Meta, and actual Mac Neo checks remain open.
+Closed a workflow gap in the direct CRM: the popup can now record a message a person already sent, a call note, or another outreach action. Authenticated local writes are idempotent for exact retries, update `last_contacted_at`, and never send messages. A saved initial draft can be marked sent in place, preserving the draft and supporting draft-to-send reporting; the synthetic reporting check gives one sent draft, zero pending, and a 100% rate. Fake Sheets/API/popup focused coverage passes; full suite is 126 passed, 0 failed, 1 skipped (Chrome for Testing not configured). The updated browser fixture remains unverified: branded Chrome 159.0.8154.113 did not load the unpacked extension, and CFT is unavailable. Live Google, Meta, and actual Mac Neo checks remain open.
 
 ## Latest continuation — 2026-12-24, local acceptance check
 
