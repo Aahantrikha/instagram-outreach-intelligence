@@ -192,3 +192,25 @@ test('manually sent initial draft updates its stable row and preserves draft-to-
   }), { ...result, action: 'duplicate' });
   assert.equal(fake.tabs.OutreachHistory.length, 2);
 });
+
+test('call notes are logged without being counted as sends or changing lead contact timestamps', async () => {
+  const fake = fakeSheets();
+  const crm = createSheetsCRM(fake.sheets, { now: () => '2026-12-15T12:00:00.000Z', id: () => 'lead-call' });
+  await crm.saveLead({ username: 'call.creator' });
+  const result = await crm.recordOutreach({
+    username: 'call.creator', eventType: 'call_note', channel: 'phone',
+    notes: 'No answer; left a short voicemail.', outcome: 'no_answer',
+    occurredAt: '2026-12-15T11:50:00Z',
+  });
+  assert.equal(result.action, 'created');
+  const event = record('OutreachHistory', fake.tabs.OutreachHistory[1]);
+  assert.equal(event.event_type, 'call_note');
+  assert.equal(event.sent_text, '');
+  assert.equal(event.notes, 'No answer; left a short voicemail.');
+  assert.deepEqual(followUpPerformance([event], '2026-12-14'), {
+    drafts_created: 0, drafts_sent: 0, pending_drafts: 0, draft_to_manual_send_rate: null,
+  });
+  const lead = record('Leads', fake.tabs.Leads[1]);
+  assert.equal(lead.last_contacted_at, '');
+  assert.equal(lead.status, 'new');
+});

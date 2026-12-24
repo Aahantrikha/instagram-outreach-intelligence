@@ -1,5 +1,9 @@
 # Progress
 
+## Latest continuation — 2026-12-24, call-note regression coverage
+
+Added a direct CRM test proving a call note remains a non-send event, does not count as a sent draft, and does not change the lead's sent-contact timestamp/status. Focused store tests passed 11/11; full local suite passed 127/128 with no failures and one expected CFT skip (the earlier CFT-enabled run passed 127/127 before this test-only addition). Shell safety remains 6/6.
+
 ## Latest continuation — 2026-12-24, complete Chrome E2E and full suite
 
 Ran the updated extension flow in official Chrome for Testing 159.0.8154.112 using an isolated temporary profile and in-memory Sheets. The browser test passed through the authenticated status check, lead save/retry, and manual saved-draft-to-sent logging. The complete suite then passed 127/127 with no skips; macOS shell safety passed 6/6. Fixed a stale status assertion and added `checkConnection` to the test CRM wrapper. The CFT files were moved to macOS Trash after testing. This remains synthetic evidence: live Google Sheets/Meta, actual 8 GB Mac Neo performance, and physical toolbar interaction are open.

@@ -1,5 +1,11 @@
 # Test report
 
+## Latest continuation — 2026-12-24, call-note tracking regression
+
+- PASS — The direct CRM logs a call note with `event_type=call_note`, leaves `sent_text` blank, does not update the lead's sent-contact timestamp/status, and does not count it as a draft or send. Focused Sheets CRM tests: 11/11.
+- PASS — Current local full suite: 128 tests, 127 passed, 0 failed, 1 skipped because no CFT path is currently configured. The updated CFT browser flow passed 1/1 in 159.0.8154.112 immediately before this test-only addition. `sh tests/ops-safety.sh`: 6 assertions.
+- NOT VERIFIED — Live Sheets/OAuth, Meta, and actual Mac Neo hardware remain open.
+
 ## Latest continuation — 2026-12-24, Chrome E2E and full CFT run
 
 - PASS — Downloaded official Chrome for Testing macOS ARM64 159.0.8154.112 to a task-scoped temporary folder, confirmed the binary version, and ran `tests/chrome-e2e.test.cjs`: 1 passed, 0 failed, 0 skipped. The synthetic popup-to-loopback test covered the authenticated Leads-header check, lead capture/retry, manual outreach UI, and marking the saved initial draft sent in the same row with the lead contact timestamp. Browser permission was granted through DevTools to the isolated extension origin.
