@@ -10,7 +10,7 @@
 | R6 | Classification and follow-up drafts | Deterministic fallback; draft only, human review | Implemented in local CRM; direct popup can log human-sent messages and call notes without sending, and keeps a sent initial draft on its stable row; fake-backed retry tests pass, live Sheets execution pending |
 | R7 | Dashboard and weekly/cohort reporting | Sheet formulas/pivots documented and checked | Apps Script initializer and local stub tests implemented; live formula evaluation pending |
 | R8 | Secure local operation | Loopback binding, secret handling, validated webhook | Implemented and locally tested; configured target integration and external callback verification pending |
-| R9 | Cross-platform under 8 GB | Install/run docs and measured resource evidence | Partially verified: dependency-free Node CRM and Chrome E2E pass on Node 24 with a 128 MiB V8 old-space cap; a 1,000-lead/4,000-history synthetic run peaks at 271.3 MB RSS on a 32 GB MacBook Pro. Combined Chrome + live Sheets and actual Mac Neo acceptance remain open. |
+| R9 | Cross-platform under 8 GB | Install/run docs and measured resource evidence | Partially verified: dependency-free Node CRM and Chrome E2E pass on Node 24; a 1,000-lead/1,000-outreach/5,000-history synthetic run under `--max-old-space-size=128` peaks at 268.5 MB RSS and 8.95 ms p95 on a 32 GB MacBook Pro (Node reported a 320 MiB V8 heap limit). Per current user direction, actual Mac Neo acceptance is deferred. Live Sheets integration is independently pending; combined Chrome + live Sheets acceptance remains unverified. |
 | R10 | Recovery | Backup and restore instructions plus idempotent writes | Procedures/scripts present; restore rehearsal pending |
 
 ## Platform constraints
