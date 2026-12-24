@@ -9,6 +9,11 @@
 - PASS WITH LIMIT — 1,000-lead offline HTTP stress run: 1,000 synthetic leads plus 1,000 manual outreach events and 5,000 history rows in 9,636 ms; p95 8.95 ms and peak Node RSS 268,468,224 bytes. Node reported a 335,544,320-byte V8 heap limit while `--max-old-space-size=128` was set. Host: Node v24.24.0, Darwin ARM64, 32 GB MacBook Pro; Sheets were in memory and no live API calls occurred. This does not establish combined Chrome/service or Neo behavior.
 - NOT VERIFIED — No live Meta API, Google OAuth, Google Sheet creation/write/readback, or actual 8 GB Mac Neo measurement was performed. No credentials, real data, or messages were used; no software was installed and nothing was deployed.
 
+## Latest continuation — 2026-12-24, macOS operations and source checks
+
+- PASS — `sh tests/ops-safety.sh`: 6 assertions. All tracked `scripts/*.sh` passed `bash -n`. Node syntax checks passed for `backend/google-sheets.js`, `backend/google-oauth.js`, and `extension/popup.js`.
+- LIMIT — These checks establish local syntax and shell fixture behavior only; they do not exercise OAuth, a real spreadsheet, live Meta, Chrome installation, or the 8 GB Mac Neo.
+
 ## Latest continuation — 2026-12-24, Google Desktop OAuth loopback and PKCE
 
 - FIX — Updated the Desktop OAuth callback to use Google's documented bare loopback URI (`http://127.0.0.1:<port>`) instead of a path-suffixed URI, and implemented S256 PKCE with a per-request high-entropy verifier included at code exchange. Google states that desktop apps should use a random loopback port and that installed apps must always use PKCE in its [OAuth 2.0 for Desktop Apps guide](https://developers.google.com/identity/protocols/oauth2/native-app?hl=en).
