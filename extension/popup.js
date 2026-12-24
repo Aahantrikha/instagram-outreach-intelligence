@@ -241,7 +241,7 @@ byId('save').addEventListener('click', async () => {
     const response = await fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json','X-Outreach-Token':token}, body:JSON.stringify({username, previousUsername: previousUsername || null, usernameChangeConfirmed, displayName, notes, cohort, initialDraft, followers, following, metricsSource: followers === null && following === null ? null : 'manual_user_verified', capturedAt: pendingMetricObservation.capturedAt, bio, postCount, instagramAccountId, accountType, isVerified, profileCapturedAt: pendingProfileObservation.profileCapturedAt})});
     let result = {};
     try { result = await response.json(); } catch {}
-    if (!response.ok || result?.ok === false) throw new Error(result?.message || `n8n returned HTTP ${response.status}`);
+    if (!response.ok || result?.ok === false) throw new Error(result?.message || `Local CRM returned HTTP ${response.status}`);
     status.textContent = result.action === 'updated' ? 'Lead updated.' : 'New lead saved.';
     for (const id of ['username','previous-username','name','notes','cohort','initial-draft','followers','following','bio','post-count','instagram-account-id']) byId(id).value = '';
     byId('bio-empty-confirmed').checked = false;

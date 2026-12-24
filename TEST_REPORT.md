@@ -14,6 +14,12 @@
 - PASS — `sh tests/ops-safety.sh`: 6 assertions. All tracked `scripts/*.sh` passed `bash -n`. Node syntax checks passed for `backend/google-sheets.js`, `backend/google-oauth.js`, and `extension/popup.js`.
 - LIMIT — These checks establish local syntax and shell fixture behavior only; they do not exercise OAuth, a real spreadsheet, live Meta, Chrome installation, or the 8 GB Mac Neo.
 
+## Latest continuation — 2026-12-24, local CRM error wording
+
+- FIX — The default direct CRM lead-save path no longer labels an HTTP failure as an n8n error. The UI now names the Local CRM, and the retry regression checks the corrected message while confirming entered lead data remains available.
+- PASS — Popup tests: 21/21. Full serial Node v24.24.0 suite with `--max-old-space-size=128`: 132 passed, 0 failed, 1 skipped because Chrome for Testing was not configured in this run.
+- LIMIT — This is UI/error handling evidence only; live Sheets and the real Chrome toolbar remain unverified.
+
 ## Latest continuation — 2026-12-24, Google Desktop OAuth loopback and PKCE
 
 - FIX — Updated the Desktop OAuth callback to use Google's documented bare loopback URI (`http://127.0.0.1:<port>`) instead of a path-suffixed URI, and implemented S256 PKCE with a per-request high-entropy verifier included at code exchange. Google states that desktop apps should use a random loopback port and that installed apps must always use PKCE in its [OAuth 2.0 for Desktop Apps guide](https://developers.google.com/identity/protocols/oauth2/native-app?hl=en).

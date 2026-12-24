@@ -362,7 +362,7 @@ test('save blocks duplicate in-flight submits and keeps entered data available f
       : { ok: true, json: async () => ({ action: 'updated' }) };
   };
   await elements.save.listeners.click();
-  assert.match(elements.status.textContent, /HTTP 503.*entries are still here.*retry/i);
+  assert.match(elements.status.textContent, /Local CRM returned HTTP 503.*entries are still here.*retry/i);
   assert.equal(elements.username.value, 'fixture.lead');
   assert.equal(elements.notes.value, 'retry notes');
   assert.equal(elements.save.disabled, false, 'failed request leaves the form ready for an explicit retry');
