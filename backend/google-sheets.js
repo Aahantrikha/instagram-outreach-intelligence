@@ -69,7 +69,7 @@ class GoogleSheetsClient {
 
   async getSpreadsheetMetadata() {
     if (!this.spreadsheetId) throw new Error('A Google spreadsheet ID is required for this request');
-    const query = new URLSearchParams({ fields: 'sheets.properties(title,sheetId,gridProperties(rowCount))' });
+    const query = new URLSearchParams({ fields: 'properties(timeZone),sheets.properties(title,sheetId,gridProperties(rowCount,columnCount))' });
     return this.request(`${this.apiRoot}/spreadsheets/${encodeURIComponent(this.spreadsheetId)}?${query}`);
   }
 
@@ -125,17 +125,21 @@ class GoogleSheetsClient {
     return this.sleep(Math.floor(this.random() * ceiling));
   }
 
-  async getValues(range) {
-    const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' });
+  async getValues(range, { valueRenderOption = 'UNFORMATTED_VALUE' } = {}) {
+    if (!['FORMATTED_VALUE', 'UNFORMATTED_VALUE', 'FORMULA'].includes(valueRenderOption)) throw new Error('Invalid spreadsheet value render option');
+    const dateTimeRenderOption = valueRenderOption === 'FORMULA' ? 'SERIAL_NUMBER' : 'FORMATTED_STRING';
+    const query = new URLSearchParams({ valueRenderOption, dateTimeRenderOption });
     const url = `${this.spreadsheetPath(`values/${encodeURIComponent(range)}`)}?${query}`;
     const result = await this.request(url);
     return Array.isArray(result.values) ? result.values : [];
   }
 
-  async batchGetValues(ranges) {
+  async batchGetValues(ranges, { valueRenderOption = 'UNFORMATTED_VALUE' } = {}) {
     if (!Array.isArray(ranges) || ranges.length < 1 || ranges.length > 100) throw new Error('Provide 1 to 100 spreadsheet ranges');
     if (ranges.some(range => typeof range !== 'string' || !range.trim() || range.length > 500)) throw new Error('Invalid spreadsheet range');
-    const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' });
+    if (!['FORMATTED_VALUE', 'UNFORMATTED_VALUE', 'FORMULA'].includes(valueRenderOption)) throw new Error('Invalid spreadsheet value render option');
+    const dateTimeRenderOption = valueRenderOption === 'FORMULA' ? 'SERIAL_NUMBER' : 'FORMATTED_STRING';
+    const query = new URLSearchParams({ valueRenderOption, dateTimeRenderOption });
     for (const range of ranges) query.append('ranges', range);
     const result = await this.request(`${this.spreadsheetPath('values:batchGet')}?${query}`);
     return Array.isArray(result.valueRanges) ? result.valueRanges.map(item => Array.isArray(item.values) ? item.values : []) : [];

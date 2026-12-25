@@ -71,6 +71,18 @@ test('batch reads encode each range, keep source row order, and return empty ran
   await assert.rejects(api.batchGetValues(['']), /Invalid spreadsheet range/);
 });
 
+test('formula reads preserve formulas and serial date values for safe reporting preflight', async () => {
+  let request;
+  const api = client(async (url, options) => {
+    request = new URL(url);
+    return Response.json({ values: [[46020, '=COUNTIF(A:A,1)']] });
+  });
+  assert.deepEqual(await api.getValues("'Weekly'!A2:B2", { valueRenderOption: 'FORMULA' }), [[46020, '=COUNTIF(A:A,1)']]);
+  assert.equal(request.searchParams.get('valueRenderOption'), 'FORMULA');
+  assert.equal(request.searchParams.get('dateTimeRenderOption'), 'SERIAL_NUMBER');
+  await assert.rejects(api.getValues("'Weekly'!A2:B2", { valueRenderOption: 'bad' }), /render option/);
+});
+
 test('batch writes use RAW values so user content cannot become a formula', async () => {
   const requests = [];
   const api = client(async (url, options) => {
@@ -117,7 +129,7 @@ test('out-of-grid CRM writes extend only the required sheet rows before values a
   await api.batchWriteValues(writes);
   assert.equal(calls.length, 3);
   assert.equal(calls[0].options.method, 'GET');
-  assert.equal(calls[0].url.searchParams.get('fields'), 'sheets.properties(title,sheetId,gridProperties(rowCount))');
+  assert.equal(calls[0].url.searchParams.get('fields'), 'properties(timeZone),sheets.properties(title,sheetId,gridProperties(rowCount,columnCount))');
   assert.equal(calls[1].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789:batchUpdate');
   assert.deepEqual(JSON.parse(calls[1].options.body).requests, [
     { appendDimension: { sheetId: 11, dimension: 'ROWS', length: 1 } },
@@ -167,7 +179,7 @@ test('workbook metadata and structure updates use authenticated Google endpoints
   assert.equal((await api.getSpreadsheetMetadata()).sheets[0].properties.title, 'Leads');
   await api.batchUpdateSpreadsheet([{ addSheet: { properties: { title: 'MetricHistory' } } }]);
   assert.match(calls[0].url.pathname, /\/spreadsheets\/test_sheet_id_0123456789$/);
-  assert.equal(calls[0].url.searchParams.get('fields'), 'sheets.properties(title,sheetId,gridProperties(rowCount))');
+  assert.equal(calls[0].url.searchParams.get('fields'), 'properties(timeZone),sheets.properties(title,sheetId,gridProperties(rowCount,columnCount))');
   assert.equal(calls[1].url.pathname, '/v4/spreadsheets/test_sheet_id_0123456789:batchUpdate');
   assert.equal(calls[1].options.method, 'POST');
   await assert.rejects(api.batchUpdateSpreadsheet([]), /1 to 100/);

@@ -237,7 +237,10 @@ function cohortFormulaRows_(rows) {
       `=IFERROR(F${r}/E${r},)`, `=IFERROR(H${r}/G${r},)`, `=IF(C${r}="","",NOW())`,
       `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J)`).slice(1)})`,
       `=IF(C${r}="","",IFERROR(AVERAGE(FILTER(Leads!J$2:J,Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J))),))`,
-      ...[[0,1000],[1000,10000],[10000,100000],[100000,Number.MAX_SAFE_INTEGER]].map(([min,max]) => `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J),Leads!J$2:J>=${min},Leads!J$2:J<${max}`).slice(1)})`),
+      ...[[0,1000],[1000,10000],[10000,100000],[100000,null]].map(([min,max]) => {
+        const bandCondition = `Leads!J$2:J>=${min}${max === null ? '' : `,Leads!J$2:J<${max}`}`;
+        return `=IF(C${r}="","",${uniqueCountFormula_('Leads!A$2:A', `Leads!A$2:A<>"",Leads!G$2:G=C${r},Leads!F$2:F<>"",Leads!F$2:F<>"archived",Leads!F$2:F<>"disqualified",ISNUMBER(Leads!J$2:J),${bandCondition}`).slice(1)})`;
+      }),
       `=IF(C${r}="","",${uniqueCountFormula_('OutreachHistory!A$2:A', `OutreachHistory!A$2:A<>"",OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0))`).slice(1)})`,
       `=IF(C${r}="","",${uniqueCountFormula_('OutreachHistory!A$2:A', `OutreachHistory!A$2:A<>"",OutreachHistory!B$2:B<>"",OutreachHistory!G$2:G<>"",OutreachHistory!H$2:H<>"",OutreachHistory!E$2:E="sent_manual",OutreachHistory!N$2:N>=A${r},OutreachHistory!N$2:N<B${r}+1,ISNUMBER(MATCH(OutreachHistory!B$2:B,${cohortLeadIds},0))`).slice(1)})`,
       `=IFERROR(S${r}/R${r},)`,

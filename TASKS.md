@@ -46,7 +46,7 @@
 - [x] Loopback-only mock n8n fixture and browser harness independently reviewed; no remaining P1/P2 finding in the reviewed harness.
 - [x] Meta metric documentation checked against current official references; Business Discovery and public-field limitations are documented.
 - [x] All five product workflow exports set success/error `none`, manual false, and progress false; static tests cover each export. Native n8n 3.4.4 production failure/Error Workflow run on isolated `EXECUTIONS_DATA_PRUNE=false` confirmed transient raw source input, no sentinel in the Error Workflow row, one safe eight-field recorder result, and zero execution rows/data after completion. Manual/editor run still retains synthetic payload in a soft-deleted row. Latest B889 allowlist rebuild passed static checks; corrected-hash native run and target runtime policy remain open.
-- [x] C8 Dashboard/Weekly/Cohorts include follower distribution, draft-to-send funnel, exact-linked reply metrics, and response-time metrics. Fixed empty FILTER/COUNTUNIQUE formulas counting as one, aligned weekly qualified/converted snapshots to created-in-week leads, and tightened identity-guard regressions. Independent review approved the revised formulas; manual live Sheet checks confirmed zero sends + blank reply rate and one send + zero replies = reply rate 0. Apps Script initialization and direct n8n writes remain open.
+- [x] C8 Dashboard/Weekly/Cohorts include follower distribution, draft-to-send funnel, exact-linked reply metrics, and response-time metrics. Fixed empty FILTER/COUNTUNIQUE formulas counting as one, aligned weekly qualified/converted snapshots to created-in-week leads, and tightened identity-guard regressions. Independent review approved the revised formulas; manual live Sheet checks confirmed zero sends + blank reply rate and one send + zero replies = reply rate 0. The direct local reporting initializer and live formulas are now verified; the separate n8n writer remains an open architecture gate.
 - [x] Correct the current Chrome contract in the acceptance records to the exact 17 fields; earlier 7-/9-field results are now labeled superseded. Extension-to-mock E2E directly verifies the 17-key object; actual CFT popup-to-local-proxy-to-native Lead Intake webhook passed once with HTTP 200 and all normalized assertions. Sheets outputs were fixture-pinned, not live.
 - [x] Initialize `outreach-system` as a standalone local Git repository on `codex/instagram-outreach-crm`; original no-remote status was superseded when the client later selected and authorized the private GitHub remote. Ignore rules exclude local n8n data, databases, backup ZIPs, `node_modules`, and secrets.
 - [x] Close the scoped security P2s: public Meta callback is gated on an external rate-limited HTTPS proxy; backup scripts require explicit stopped-runtime and protected-destination attestations and disclose that archives remain unencrypted. Independent security re-review found no remaining P1/P2 in its source scope; final runtime/client acceptance is still open.
@@ -81,7 +81,7 @@
 ## Pending / blocked on external authorization or hardware
 
 - [x] Run synthetic lead and manual-outreach writes through the local CRM service to the newly authorized Google Sheet, verify live readback including metric provenance, then remove test rows and verify cleanup (2026-12-25; evidence in `TEST_REPORT.md`).
-- [ ] Run the Apps Script reporting initializer in that workbook and inspect generated live formulas. Existing live source-equivalent formula checks were manual in a separate disposable Sheet; they do not verify this initializer.
+- [x] Initialize live Dashboard, Weekly, Cohorts, and compatibility views through the local CRM Sheets client; verify generated formulas and empty-workbook values, then run the initializer again to verify safe idempotence (2026-12-25; `TEST_REPORT.md`). The Apps Script editor itself remains unused.
 - [ ] Meta app/account authorization, documented permissions/access level, HTTPS callback and authorized event delivery.
 - [ ] Native macOS runtime/install checks and a real 8 GB performance profile; hardware is unavailable in this environment.
 - [ ] Confirm the actual target n8n runtime/channel, target-runtime restore, retention policy and concurrency behavior; no target instance or credentials are configured here. Verify one dedicated CRM n8n instance is the sole Sheets writer, its production limit is 1, and two simultaneous synthetic production webhook submissions for one new canonical username produce exactly one stable lead row. Manual/CLI/second-instance writes bypass this serialization and must not run concurrently.
@@ -115,7 +115,7 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 ## Active goal status
 
-**Active; not complete.** Local Google OAuth, CRM workbook creation, canonical header setup, and synthetic direct lead/outreach write-readback are now verified. Continue with the Apps Script reporting initializer, Meta path/authorization, actual 8 GB Mac Neo workload, supported-runtime and target integration checks, and human acceptance. No live Meta event or 8 GB test has been performed.
+**Active; not complete.** Local Google OAuth, CRM workbook creation, canonical header setup, synthetic direct lead/outreach write-readback, and live reporting formulas are verified. Continue with Meta path/authorization, actual 8 GB Mac Neo workload, supported-runtime and target integration checks, and human acceptance. No live Meta event or 8 GB test has been performed.
 
 ## Continuation — 2026-12-25
 
@@ -128,5 +128,13 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 - [x] Completed Google OAuth locally, created the CRM workbook, and initialized/checked all 13 canonical tabs and headers.
 - [x] Verified synthetic lead metric/provenance and manual-outreach write/readback against the live Sheet through the local CRM service; removed all synthetic test records and confirmed cleanup. See `TEST_REPORT.md` for exact assertions.
-- [ ] Execute and verify the Apps Script reporting initializer in the live workbook; formulas in an earlier separate Sheet were checked manually and do not prove this initializer.
+- [x] The direct local CRM reporting initializer replaced the need to depend on the Apps Script editor for this product path. It writes the same formulas from `scripts/setup-reporting.gs` through the existing Sheets OAuth client, fails closed on non-scaffold content, and passes a live exact rerun.
 - [ ] Keep Meta, target n8n runtime/concurrency, 8 GB Mac Neo, physical toolbar activation, and human client acceptance as separate open gates. No real prospect data or message was used or sent.
+
+## Continuation — 2026-12-25, live reporting scaffold
+
+- [x] Added `backend/setup-reporting.cjs` and a fail-closed/idempotent reporting initializer that reuses formula functions from `scripts/setup-reporting.gs`; it requires UTC and matching canonical headers and refuses non-scaffold data/formulas before writing.
+- [x] Corrected the 100,000+ follower formula so it has no unsafe numeric upper bound. Added migration tolerance for Google's rounded legacy formula and its normalized alias formulas.
+- [x] Ran the initializer against the authorized CRM workbook twice. Live API readback verified 18 total tabs, 5 compatibility views, 19 Dashboard metrics, 52 Weekly rows, 500 Cohort rows, 38/676/10,501 formulas, UTC timezone, zero formula errors, and zero initial metrics.
+- [x] Full local Node suite: 135 passed, 0 failed, 1 skipped (Chrome for Testing path not configured). Focused reporting setup tests: 2 passed.
+- [ ] Meta account permissions/event, 8 GB Mac Neo, supported Node runtime on target, physical Chrome toolbar use, target n8n runtime/serialization, and human acceptance remain open.
