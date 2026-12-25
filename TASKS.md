@@ -80,7 +80,8 @@
 
 ## Pending / blocked on external authorization or hardware
 
-- [ ] Run direct lead/message writes and the reporting initializer in an authorized disposable Google spreadsheet; inspect resulting rows and initializer-generated live formulas. Representative source-equivalent formulas have been evaluated manually, but no n8n write or initializer execution has occurred in the signed-in Sheet.
+- [x] Run synthetic lead and manual-outreach writes through the local CRM service to the newly authorized Google Sheet, verify live readback including metric provenance, then remove test rows and verify cleanup (2026-12-25; evidence in `TEST_REPORT.md`).
+- [ ] Run the Apps Script reporting initializer in that workbook and inspect generated live formulas. Existing live source-equivalent formula checks were manual in a separate disposable Sheet; they do not verify this initializer.
 - [ ] Meta app/account authorization, documented permissions/access level, HTTPS callback and authorized event delivery.
 - [ ] Native macOS runtime/install checks and a real 8 GB performance profile; hardware is unavailable in this environment.
 - [ ] Confirm the actual target n8n runtime/channel, target-runtime restore, retention policy and concurrency behavior; no target instance or credentials are configured here. Verify one dedicated CRM n8n instance is the sole Sheets writer, its production limit is 1, and two simultaneous synthetic production webhook submissions for one new canonical username produce exactly one stable lead row. Manual/CLI/second-instance writes bypass this serialization and must not run concurrently.
@@ -114,7 +115,7 @@ Do not activate production workflows, change live Sheets/business data, expose n
 
 ## Active goal status
 
-**Active; not complete.** The no-n8n lead-capture prototype is implemented and mock-tested. Continue with the user's OAuth setup and actual workbook creation/live verification; finish the Meta path decision/migration; run Chrome for Testing and the actual 8 GB Mac Neo workload; then record human acceptance. No direct Google write, Meta event, or 8 GB test has been performed. Keep this goal active until the outstanding acceptance criteria are verified.
+**Active; not complete.** Local Google OAuth, CRM workbook creation, canonical header setup, and synthetic direct lead/outreach write-readback are now verified. Continue with the Apps Script reporting initializer, Meta path/authorization, actual 8 GB Mac Neo workload, supported-runtime and target integration checks, and human acceptance. No live Meta event or 8 GB test has been performed.
 
 ## Continuation — 2026-12-25
 
@@ -122,3 +123,10 @@ Do not activate production workflows, change live Sheets/business data, expose n
 - The direct local CRM benchmark and constrained-heap stress evidence is recorded in `TEST_REPORT.md`; it is from a 32 GB MacBook Pro and does not satisfy Mac Neo acceptance.
 - The GitHub repo has no open issues or pull requests. Local branch and remote head are synced at `e650a59`.
 - OAuth remains at the account-holder policy agreement step. The extension-to-Sheets live path, Meta, Neo, and human release acceptance remain open.
+
+## Continuation — 2026-12-25, direct Sheets integration
+
+- [x] Completed Google OAuth locally, created the CRM workbook, and initialized/checked all 13 canonical tabs and headers.
+- [x] Verified synthetic lead metric/provenance and manual-outreach write/readback against the live Sheet through the local CRM service; removed all synthetic test records and confirmed cleanup. See `TEST_REPORT.md` for exact assertions.
+- [ ] Execute and verify the Apps Script reporting initializer in the live workbook; formulas in an earlier separate Sheet were checked manually and do not prove this initializer.
+- [ ] Keep Meta, target n8n runtime/concurrency, 8 GB Mac Neo, physical toolbar activation, and human client acceptance as separate open gates. No real prospect data or message was used or sent.
