@@ -5,7 +5,7 @@
 - [x] Implement and test a no-n8n lead-capture service using built-in Node modules, direct Google Sheets API calls, desktop OAuth, protected local token files, and a workbook creator for the checked-in CSV schemas.
 - [x] Route the extension's default endpoint to the local CRM while preserving its existing n8n URL option. Add auth/origin/body bounds and synthetic end-to-end persistence coverage.
 - [x] Add human-only outreach logging to the direct popup and authenticated local service: record sent text/call notes, retry idempotently, update the lead contact timestamp, and convert a saved initial draft into a sent record without sending anything. Synthetic API/UI/Sheets tests pass.
-- [ ] Configure the user's Google OAuth Desktop client locally, authorize their account, create the requested new CRM Sheet, then run live write/readback and Apps Script formula checks. Google connector is disabled by admin; browser control was unavailable in this session.
+- [ ] Finish Google OAuth setup: the Personal mode onboarding page is open with the Desktop client name filled. The account holder must accept Google's API Services User Data Policy and continue; then configure the client locally, authorize the account, create the new CRM Sheet, and run live write/readback and Apps Script formula checks. No credentials or Sheet have been created yet.
 - [x] Port signed Meta message/read-receipt ingestion, deterministic triage, exact identity/reply linkage, review-only draft persistence, suppression, and retry-safe Sheets writes into the local service; no n8n required for this event path.
 - [x] Port context-aware draft personalization using verified profile, prior contact context, confirmed timing, and allowlisted configuration; representative output is checked against the n8n source.
 - [x] Port official Business Discovery profile enrichment into the local CRM, including field provenance, metric history, and idempotent request history; keep the n8n workflow optional.
@@ -115,3 +115,10 @@ Do not activate production workflows, change live Sheets/business data, expose n
 ## Active goal status
 
 **Active; not complete.** The no-n8n lead-capture prototype is implemented and mock-tested. Continue with the user's OAuth setup and actual workbook creation/live verification; finish the Meta path decision/migration; run Chrome for Testing and the actual 8 GB Mac Neo workload; then record human acceptance. No direct Google write, Meta event, or 8 GB test has been performed. Keep this goal active until the outstanding acceptance criteria are verified.
+
+## Continuation — 2026-12-25
+
+- The full local suite passed 133 tests with 0 failures and 1 skipped Chrome for Testing E2E (`CHROME_FOR_TESTING_PATH` is unavailable). This Mac has Node 26.15.0, outside the documented Node 20.19–24.x range.
+- The direct local CRM benchmark and constrained-heap stress evidence is recorded in `TEST_REPORT.md`; it is from a 32 GB MacBook Pro and does not satisfy Mac Neo acceptance.
+- The GitHub repo has no open issues or pull requests. Local branch and remote head are synced at `e650a59`.
+- OAuth remains at the account-holder policy agreement step. The extension-to-Sheets live path, Meta, Neo, and human release acceptance remain open.
