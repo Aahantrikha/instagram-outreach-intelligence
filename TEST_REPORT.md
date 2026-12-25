@@ -376,3 +376,10 @@
 - PASS — `CHROME_FOR_TESTING_PATH=... node --test tests/*.test.cjs`: 115 passed, 0 failed, 0 skipped.
 - Fix from this run: use an explicit `127.0.0.1` endpoint and permission for deterministic IPv4 loopback, and have the test fixture answer CORS preflight only for valid extension origins. No production endpoint broadening beyond loopback was added.
 - Remaining: no live Google OAuth/Sheet, no live Meta, and no actual 8 GB Mac Neo session.
+
+## Continuation — 2026-12-25
+
+- PASS — `node --test tests/*.test.cjs` on Darwin arm64 with Node v26.15.0: 133 passed, 0 failed, 1 skipped because `CHROME_FOR_TESTING_PATH` is unset. Node 26 is outside the documented Node 20.19–24.x support range; this run is evidence for the current host only. No Chrome for Testing executable was found in the checked application/download locations, so the popup-to-loopback browser E2E was not run in this invocation.
+- PASS — `node scripts/benchmark-local-crm.cjs 250` used the real local HTTP and CRM merge paths with isolated in-memory Sheets and zero Google/Meta calls. It created 250 leads, 250 synthetic manual outreach events, and 1,250 history rows in 644 ms; p50 1.32 ms, p95 1.83 ms, peak RSS 86.96 MB. Host: Darwin arm64 MacBook Pro with 32 GB RAM, Node v26.15.0.
+- PASS — `NODE_OPTIONS=--max-old-space-size=128 node scripts/benchmark-local-crm.cjs 1000` created 1,000 leads, 1,000 synthetic manual outreach events, and 5,000 history rows with zero Google/Meta calls. V8 heap limit 224 MiB, peak RSS 146.54 MB, p50 4.46 ms, p95 5.49 ms. Host still had 32 GB RAM; this constrained-heap stress run does not substitute for an 8 GB Mac Neo + Chrome + live Sheets session.
+- NOT VERIFIED — Google OAuth/client creation is waiting for the account holder to accept Google's API Services User Data Policy in the open Cloud Console page. No client credentials, refresh token, Sheet, or live write was created. Live Meta, 8 GB Mac Neo, and human acceptance remain open.
